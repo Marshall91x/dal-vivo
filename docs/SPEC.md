@@ -1,6 +1,6 @@
 # «Dal vivo» — specifica
 
-App web (Expo/React Native, export web) usata dal pubblico del talk del 12/12/2026 tramite QR. Vive un giorno: dati anonimi, cancellati entro una settimana.
+App web (Expo/React Native, export web) usata dal pubblico del talk tramite QR. Il talk è il 12/12/2026, con 4 repliche per pubblici diversi fino al 22/12/2026. Dati anonimi, azzerati prima di ogni replica; tutto cancellato entro il 29/12/2026.
 
 ## Decisioni
 
@@ -12,7 +12,7 @@ App web (Expo/React Native, export web) usata dal pubblico del talk del 12/12/20
 | S4 | Bottone «Azzera tutto» con conferma: cancella i voti e riporta tutti in `attesa`. |
 | S5 | Sondaggio: «Quanto usi l'AI nel tuo lavoro?» — Mai · Qualche volta · Ogni giorno · Non posso più farne a meno. |
 | S6 | Tema scuro, accenti viola/ciano come le slide. Mobile-first: bottoni grandi, una domanda per schermata. Testi in italiano. |
-| S7 | Pagina di attesa: «Voti anonimi, cancellati dopo il talk». Progetto Supabase cancellato entro il 19/12. |
+| S7 | Pagina di attesa: «Voti anonimi, cancellati dopo il talk». Progetto Supabase, repo GitHub e progetto Vercel cancellati entro il 29/12 (S24). |
 | S8 | < 150 persone: realtime Supabase (piano free, limite 200 connessioni). |
 | S9 | Telefono: solo «Voto registrato ✓». Schermo grande: conteggio voti in diretta, percentuali solo alla chiusura della fase. |
 | S10 | Voto candidati: due card con la pagella reale (vedi sotto). |
@@ -26,6 +26,10 @@ App web (Expo/React Native, export web) usata dal pubblico del talk del 12/12/20
 | S18 | Stile con NativeWind; nome e palette in un'unica fonte (`src/theme/brand.json`). |
 | S19 | Schema Supabase solo tramite migrazioni versionate nel repo. |
 | S20 | Repo pubblico su GitHub (`Marshall91x/dal-vivo`), cancellato dopo il talk. Vercel collegato al repo: produzione da `develop`, anteprima per ogni PR. CI con GitHub Actions. |
+| S21 | Il talk si ripete 5 volte (12/12 e 4 repliche fino al 22/12) per pubblici diversi: stesso contenuto e stesse votazioni; i voti di ogni replica sono separati. |
+| S22 | Prima di ogni replica si usa «Azzera tutto»; non si conservano i risultati tra una replica e l'altra. |
+| S23 | Supabase gratuito va in pausa dopo 7 giorni senza attività: un ping giornaliero da GitHub Actions lo tiene attivo fino al 22/12; la mattina di ogni talk si controlla a mano. |
+| S24 | Demo dal vivo (DV-08) a ogni replica: l'agente apre una PR, il pubblico prova le reazioni dall'anteprima Vercel della PR tramite un secondo QR; dopo il talk la PR si chiude senza merge e il branch si cancella. La produzione non riceve mai la DV-08. |
 
 ## Pagella dei candidati (dati reali, esperimento del 27/11/2026)
 
