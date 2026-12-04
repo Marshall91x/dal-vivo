@@ -7,4 +7,10 @@ export const copy = {
     title: 'Il talk sta per iniziare',
     privacy: 'Voti anonimi, cancellati dopo il talk',
   },
+  // Phase titles; each phase gets its full screen in DV-04, DV-05 and DV-06.
+  phaseTitles: {
+    survey: 'Sondaggio',
+    candidates: 'Chi assumereste?',
+    reveal: 'Rivelazione',
+  },
 } as const;

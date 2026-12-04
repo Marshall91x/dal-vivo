@@ -18,7 +18,7 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test -- --ci
-      # Placeholder public values, ready for when src/config.ts gets its first caller (DV-02).
+      # Placeholder public values: the bundle only needs them to exist, CI never calls Supabase.
       - run: npm run export:web
         env:
           EXPO_PUBLIC_SUPABASE_URL: https://ci-placeholder.supabase.co

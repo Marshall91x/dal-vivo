@@ -7,8 +7,10 @@ export default {
   content: ['./App.tsx', './src/**/*.{ts,tsx}'],
   presets: [require('nativewind/preset')],
   theme: {
-    extend: {
-      colors: brand.colors,
+    // Brand colors only, replacing Tailwind's default palette, so off-brand classes do not exist.
+    colors: {
+      transparent: 'transparent',
+      ...brand.colors,
     },
   },
   plugins: [],
