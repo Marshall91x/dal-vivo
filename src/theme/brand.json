@@ -1,0 +1,12 @@
+{
+  "name": "Dal vivo",
+  "colors": {
+    "background": "#0A0A0F",
+    "surface": "#15151F",
+    "border": "#2A2A40",
+    "text": "#F4F4F6",
+    "muted": "#9A9AB0",
+    "accent": "#8B5CF6",
+    "accent-alt": "#22D3EE"
+  }
+}
