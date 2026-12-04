@@ -18,7 +18,7 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test -- --ci
-      # Placeholder public values: the export only needs them to exist (src/config.ts).
+      # Placeholder public values, ready for when src/config.ts gets its first caller (DV-02).
       - run: npm run export:web
         env:
           EXPO_PUBLIC_SUPABASE_URL: https://ci-placeholder.supabase.co

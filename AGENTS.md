@@ -12,8 +12,8 @@ decision, explain the consequence before changing it.
 ## 2. Sources of truth
 
 1. current explicit user instruction;
-2. the active GitLab issue and its acceptance criteria;
-3. `docs/SPEC.md` (decisions S1–S16);
+2. the active GitHub issue and its acceptance criteria;
+3. `docs/SPEC.md` (numbered decisions S1, S2, …);
 4. existing implementation.
 
 When sources disagree, follow the higher one and say so. Never average or choose silently.
