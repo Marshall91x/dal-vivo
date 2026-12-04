@@ -6,8 +6,8 @@ web-build/
 *.log
 .DS_Store
 # Local configuration: never versioned (AGENTS.md §4)
-.env
-.env.local
+.env*
+!.env.example
 coverage/
 test-results/
 playwright-report/
