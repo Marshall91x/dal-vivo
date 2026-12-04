@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { act } from '@testing-library/react-native';
+import { act, waitFor } from '@testing-library/react-native';
 
 import { createSupabaseTalkBackend, presenceKeyFor, type TalkHandlers } from './talk-backend';
 
@@ -58,7 +58,8 @@ const flush = () => act(async () => {});
 async function connected(fake: ReturnType<typeof fakeClient>, h = handlers()) {
   const backend = createSupabaseTalkBackend(fake.client as unknown as SupabaseClient);
   const disconnect = backend.connect('device-1', h);
-  await flush();
+  // The presence key is hashed off the main thread: wait for the join itself.
+  await waitFor(() => expect(fake.client.channel).toHaveBeenCalled());
   return { h, disconnect };
 }
 
@@ -142,6 +143,8 @@ describe('createSupabaseTalkBackend', () => {
     const backend = createSupabaseTalkBackend(fake.client as unknown as SupabaseClient);
 
     backend.connect('device-1', handlers())();
+    // Same digest, queued after the adapter's: once it resolves, the adapter's has too.
+    await presenceKeyFor('device-1');
     await flush();
 
     expect(fake.client.channel).not.toHaveBeenCalled();
