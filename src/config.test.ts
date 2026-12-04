@@ -1,4 +1,4 @@
-import { readConfig } from './config';
+import { loadConfig, readConfig } from './config';
 
 describe('readConfig', () => {
   it('maps the public Supabase variables', () => {
@@ -23,5 +23,22 @@ describe('readConfig', () => {
     expect(() =>
       readConfig({ EXPO_PUBLIC_SUPABASE_URL: ' ', EXPO_PUBLIC_SUPABASE_KEY: 'sb_publishable_test' }),
     ).toThrow('EXPO_PUBLIC_SUPABASE_URL');
+  });
+});
+
+describe('loadConfig', () => {
+  const original = { ...process.env };
+  afterEach(() => {
+    process.env = { ...original };
+  });
+
+  it('reads the EXPO_PUBLIC_* variables from process.env', () => {
+    process.env.EXPO_PUBLIC_SUPABASE_URL = 'https://env.supabase.co';
+    process.env.EXPO_PUBLIC_SUPABASE_KEY = 'sb_publishable_env';
+
+    expect(loadConfig()).toEqual({
+      supabaseUrl: 'https://env.supabase.co',
+      supabaseKey: 'sb_publishable_env',
+    });
   });
 });

@@ -51,4 +51,4 @@ App web (Expo/React Native, export web) usata dal pubblico del talk del 12/12/20
 
 ## Pipeline per ogni issue
 
-grilling (se servono decisioni) → TDD → 4 revisori (Standards + Spec × 2 modelli) → riconciliazione → MR approvata da Emanuele. Tutto registrato per il video accelerato; annotare per ogni issue: durata, giri di revisione, rilievi (servono per S12 e per il talk).
+grilling (se servono decisioni) → TDD → 4 revisori (Standards + Spec × 2 modelli) → riconciliazione → PR approvata da chi presenta il talk. Tutto tracciato su GitHub (PR, CI, commento con la tabella dei giri di revisione) per la timeline del talk; annotare per ogni issue: durata, giri di revisione, rilievi (servono per S12 e per il talk).

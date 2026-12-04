@@ -24,4 +24,4 @@ Il progetto Vercel `dalvivo` è collegato a questo repo (SPEC S20):
 Vercel costruisce l'app con `vercel.json` (`npm run export:web` → `dist`). Le variabili
 `EXPO_PUBLIC_*` vengono incorporate nel bundle durante quella build e si leggono quindi dalle
 impostazioni del progetto Vercel (Settings → Environment Variables), non dal `.env` locale.
-Il `.env` locale non viene mai caricato: è escluso da Git.
+Su Vercel il `.env` locale non esiste (è escluso da Git): in locale invece Expo lo legge durante `npm run web` ed `export:web`.
