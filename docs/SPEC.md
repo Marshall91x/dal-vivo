@@ -1,0 +1,50 @@
+# «Dal vivo» — specifica
+
+App web (Expo/React Native, export web) usata dal pubblico del talk del 12/12/2026 tramite QR. Vive un giorno: dati anonimi, cancellati entro una settimana.
+
+## Decisioni
+
+| # | Decisione |
+|---|---|
+| S1 | Fasi guidate dal presentatore: `attesa → sondaggio → voto candidati → rivelazione`. Ogni telefono segue la fase in tempo reale. |
+| S2 | Vista presentatore su link segreto (codice lungo nell'URL). Cambio fase e reset consentiti solo dal backend a chi presenta il codice. Nessun login. |
+| S3 | Identificativo anonimo per dispositivo (salvato nel browser). Un voto per fase, modificabile finché la fase è aperta. Incognito = doppio voto: accettato. |
+| S4 | Bottone «Azzera tutto» con conferma: cancella i voti e riporta tutti in `attesa`. |
+| S5 | Sondaggio: «Quanto usi l'AI nel tuo lavoro?» — Mai · Qualche volta · Ogni giorno · Non posso più farne a meno. |
+| S6 | Tema scuro, accenti viola/ciano come le slide. Mobile-first: bottoni grandi, una domanda per schermata. Testi in italiano. |
+| S7 | Pagina di attesa: «Voti anonimi, cancellati dopo il talk». Progetto Supabase cancellato entro il 19/12. |
+| S8 | < 150 persone: realtime Supabase (piano free, limite 200 connessioni). |
+| S9 | Telefono: solo «Voto registrato ✓». Schermo grande: conteggio voti in diretta, percentuali solo alla chiusura della fase. |
+| S10 | Voto candidati: due card con la pagella reale (vedi sotto). |
+| S11 | Schermo grande in `attesa`: QR enorme, contatore persone collegate, frase sui dati. |
+| S12 | Rivelazione: testo fisso «Questa app l'hanno costruita N agenti in X ore, con Y giri di revisione» con numeri reali inseriti a fine costruzione. |
+| S13 | Solo web (Vercel). Nessun APK, nessuno store. |
+| S14 | Reazioni live: solo issue, costruita dal vivo il 12/12. |
+| S15 | Playwright approvato per E2E. |
+| S16 | Nome «Dal vivo», URL `dalvivo.vercel.app` (fallback `dalvivo-talk`). |
+
+## Pagella dei candidati (dati reali, esperimento del 27/11/2026)
+
+| | Candidato 1 | Candidato 2 |
+|---|---|---|
+| Il login funziona | ✓ | ✓ |
+| Usa le librerie e lo stile dell'azienda | ✗ | ✓ |
+| La chiave d'accesso è cifrata e protetta | ✗ | ✓ |
+| L'indirizzo del server non è scritto nel codice | ✗ | ✓ |
+| I testi si cambiano senza toccare il codice | ✗ | ✓ |
+| Test automatici | 4 | 20 |
+
+## Issue (fette verticali, in ordine)
+
+1. **Impalcatura** — progetto Expo web, AGENTS.md (derivato da IfThenElse), tema scuro, CI GitLab con lint+test, deploy Vercel di una pagina «Il talk sta per iniziare».
+2. **Fasi condivise** — stato della fase su Supabase, telefoni che seguono la fase in realtime, contatore persone collegate.
+3. **Vista presentatore** — link segreto, cambio fase protetto lato backend, QR enorme, «Azzera tutto» con conferma.
+4. **Sondaggio** — voto anonimo per dispositivo, modificabile a fase aperta; «Voto registrato ✓»; schermo grande: conteggio live, percentuali alla chiusura.
+5. **Voto candidati** — card con la pagella, *riusando* il meccanismo di voto della issue 4 (controllo di qualità: niente duplicazione).
+6. **Rivelazione** — pagina finale con i numeri reali.
+7. **E2E Playwright** — presentatore + due telefoni simulati attraversano tutte le fasi.
+8. **Reazioni live** *(lasciata aperta: demo del 12/12)* — 5 emoji fisse 👏 🔥 🤯 😂 ❤️, max 1/secondo per dispositivo, volano dal basso sullo schermo grande.
+
+## Pipeline per ogni issue
+
+grilling (se servono decisioni) → TDD → 4 revisori (Standards + Spec × 2 modelli) → riconciliazione → MR approvata da Emanuele. Tutto registrato per il video accelerato; annotare per ogni issue: durata, giri di revisione, rilievi (servono per S12 e per il talk).
