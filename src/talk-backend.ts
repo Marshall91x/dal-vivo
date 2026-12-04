@@ -1,4 +1,4 @@
-import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { createClient, type RealtimeChannel, type SupabaseClient } from '@supabase/supabase-js';
 
 import { loadConfig } from './config';
 
@@ -27,23 +27,46 @@ export function createSupabaseTalkBackend(client: SupabaseClient): TalkBackend {
       return data;
     },
     connect(deviceId, handlers) {
-      // Presence keyed by device id: several tabs on one phone count once (SPEC S11).
-      const channel = client.channel('talk', { config: { presence: { key: deviceId } } });
-      channel
-        .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'talk_phase' }, (change) =>
-          handlers.onPhaseRow(change.new),
-        )
-        .on('presence', { event: 'sync' }, () =>
-          handlers.onConnectedDevicesChange(Object.keys(channel.presenceState()).length),
-        )
-        .subscribe((status) => {
-          if (status !== 'SUBSCRIBED') return;
-          handlers.onSubscribed();
-          void channel.track({});
-        });
-      return () => void client.removeChannel(channel);
+      let channel: RealtimeChannel | undefined;
+      let closed = false;
+      void presenceKeyFor(deviceId).then((key) => {
+        if (closed) return;
+        // Keyed per device so several tabs on one phone count once (SPEC S11).
+        const joined = client.channel('talk', { config: { presence: { key } } });
+        channel = joined;
+        joined
+          .on(
+            'postgres_changes',
+            { event: 'UPDATE', schema: 'public', table: 'talk_phase' },
+            (change) => handlers.onPhaseRow(change.new),
+          )
+          .on('presence', { event: 'sync' }, () =>
+            handlers.onConnectedDevicesChange(Object.keys(joined.presenceState()).length),
+          )
+          .subscribe((status) => {
+            if (status !== 'SUBSCRIBED') return;
+            handlers.onSubscribed();
+            void joined.track({});
+          });
+      });
+      return () => {
+        closed = true;
+        if (channel) void client.removeChannel(channel);
+      };
     },
   };
+}
+
+// Presence state is visible to every phone: publish a one-way hash, never the device id that
+// identifies the device's votes. Without WebCrypto (non-secure context) the server picks a random
+// per-connection key, so that tab still counts, just not deduplicated.
+export async function presenceKeyFor(deviceId: string): Promise<string | undefined> {
+  try {
+    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(deviceId));
+    return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
+  } catch {
+    return undefined;
+  }
 }
 
 let defaultBackend: TalkBackend | undefined;

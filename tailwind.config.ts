@@ -8,10 +8,7 @@ export default {
   presets: [require('nativewind/preset')],
   theme: {
     // Brand colors only, replacing Tailwind's default palette, so off-brand classes do not exist.
-    colors: {
-      transparent: 'transparent',
-      ...brand.colors,
-    },
+    colors: brand.colors,
   },
   plugins: [],
 } satisfies Config;

@@ -6,6 +6,8 @@ create table public.talk_phase (
   phase text not null default 'waiting'
     check (phase in ('waiting', 'survey', 'candidates', 'reveal')),
   -- Bumped on every change so clients can discard a stale read that arrives after a newer event.
+  -- Change the phase (reset included) only with UPDATE: deleting and re-inserting the row
+  -- would restart the revision at 0 and connected phones would ignore it.
   revision bigint not null default 0,
   updated_at timestamptz not null default now()
 );

@@ -29,6 +29,8 @@ export function useTalk(backend: TalkBackend, deviceId: string): TalkState {
       onSubscribed: reread,
       onConnectedDevicesChange: (count) => active && setConnectedDevices(count),
     });
+    // Read right away too: a network that blocks WebSockets must not leave the phone waiting.
+    reread();
     // A locked phone can miss events before its socket notices: re-read as soon as it is back.
     const appState = AppState.addEventListener('change', (state) => {
       if (state === 'active') reread();
