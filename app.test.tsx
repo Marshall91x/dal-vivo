@@ -11,9 +11,9 @@ jest.mock('./src/talk-backend', () => ({
 }));
 
 describe('App', () => {
-  it('opens on the waiting screen', async () => {
+  it('connects before showing any phase', async () => {
     await render(<App />);
 
-    expect(screen.getByRole('header', { name: copy.waiting.title })).toBeOnTheScreen();
+    expect(screen.getByLabelText(copy.connecting)).toBeOnTheScreen();
   });
 });

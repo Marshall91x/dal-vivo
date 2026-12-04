@@ -1,7 +1,18 @@
-import type { SupabaseClient } from '@supabase/supabase-js';
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { act, waitFor } from '@testing-library/react-native';
 
-import { createSupabaseTalkBackend, presenceKeyFor, type TalkHandlers } from './talk-backend';
+import {
+  createSupabaseTalkBackend,
+  getTalkBackend,
+  presenceKeyFor,
+  type TalkHandlers,
+} from './talk-backend';
+
+// Only getTalkBackend uses these; the adapter tests pass their own fake client.
+jest.mock('@supabase/supabase-js', () => ({ createClient: jest.fn(() => ({})) }));
+jest.mock('./config', () => ({
+  loadConfig: () => ({ supabaseUrl: 'https://x.supabase.co', supabaseKey: 'sb_publishable_x' }),
+}));
 
 type Listener = (payload: { new?: unknown }) => void;
 
@@ -53,14 +64,12 @@ function handlers(): jest.Mocked<TalkHandlers> {
   return { onPhaseRow: jest.fn(), onSubscribed: jest.fn(), onConnectedDevicesChange: jest.fn() };
 }
 
-const flush = () => act(async () => {});
-
-async function connected(fake: ReturnType<typeof fakeClient>, h = handlers()) {
+async function connected(fake: ReturnType<typeof fakeClient>, talkHandlers = handlers()) {
   const backend = createSupabaseTalkBackend(fake.client as unknown as SupabaseClient);
-  const disconnect = backend.connect('device-1', h);
+  const disconnect = backend.connect('device-1', talkHandlers);
   // The presence key is hashed off the main thread: wait for the join itself.
   await waitFor(() => expect(fake.client.channel).toHaveBeenCalled());
-  return { h, disconnect };
+  return { talkHandlers, disconnect };
 }
 
 describe('createSupabaseTalkBackend', () => {
@@ -95,11 +104,11 @@ describe('createSupabaseTalkBackend', () => {
 
   it('forwards phase updates from realtime', async () => {
     const fake = fakeClient({ data: null, error: null });
-    const { h } = await connected(fake);
+    const { talkHandlers } = await connected(fake);
 
     fake.emit('postgres_changes:UPDATE', { new: { phase: 'reveal', revision: 3 } });
 
-    expect(h.onPhaseRow).toHaveBeenCalledWith({ phase: 'reveal', revision: 3 });
+    expect(talkHandlers.onPhaseRow).toHaveBeenCalledWith({ phase: 'reveal', revision: 3 });
     expect(fake.channel.on).toHaveBeenCalledWith(
       'postgres_changes',
       { event: 'UPDATE', schema: 'public', table: 'talk_phase' },
@@ -109,24 +118,24 @@ describe('createSupabaseTalkBackend', () => {
 
   it('reports subscribed and tracks presence on every join, ignoring other statuses', async () => {
     const fake = fakeClient({ data: null, error: null });
-    const { h } = await connected(fake);
+    const { talkHandlers } = await connected(fake);
 
     fake.status('SUBSCRIBED');
     fake.status('CHANNEL_ERROR');
     fake.status('SUBSCRIBED');
 
-    expect(h.onSubscribed).toHaveBeenCalledTimes(2);
+    expect(talkHandlers.onSubscribed).toHaveBeenCalledTimes(2);
     expect(fake.channel.track).toHaveBeenCalledTimes(2);
   });
 
   it('counts one device per presence key', async () => {
     const fake = fakeClient({ data: null, error: null });
-    const { h } = await connected(fake);
+    const { talkHandlers } = await connected(fake);
 
     fake.setPresence({ a: [{}, {}], b: [{}] });
     fake.emit('presence:sync');
 
-    expect(h.onConnectedDevicesChange).toHaveBeenCalledWith(2);
+    expect(talkHandlers.onConnectedDevicesChange).toHaveBeenCalledWith(2);
   });
 
   it('removes the channel on disconnect', async () => {
@@ -142,10 +151,14 @@ describe('createSupabaseTalkBackend', () => {
     const fake = fakeClient({ data: null, error: null });
     const backend = createSupabaseTalkBackend(fake.client as unknown as SupabaseClient);
 
+    let finishDigest: (digest: ArrayBuffer) => void = () => undefined;
+    const digest = jest
+      .spyOn(crypto.subtle, 'digest')
+      .mockReturnValueOnce(new Promise((resolve) => (finishDigest = resolve)));
+
     backend.connect('device-1', handlers())();
-    // Same digest, queued after the adapter's: once it resolves, the adapter's has too.
-    await presenceKeyFor('device-1');
-    await flush();
+    await act(async () => finishDigest(new ArrayBuffer(32)));
+    digest.mockRestore();
 
     expect(fake.client.channel).not.toHaveBeenCalled();
   });
@@ -157,10 +170,23 @@ describe('presenceKeyFor', () => {
     expect(await presenceKeyFor('device-1')).not.toBe(await presenceKeyFor('device-2'));
   });
 
-  it('lets the server pick a key when WebCrypto is unavailable', async () => {
+  it("falls back to the library's empty key when WebCrypto is unavailable", async () => {
     const digest = jest.spyOn(crypto.subtle, 'digest').mockRejectedValueOnce(new Error('insecure'));
 
-    await expect(presenceKeyFor('device-1')).resolves.toBeUndefined();
+    await expect(presenceKeyFor('device-1')).resolves.toBe('');
     digest.mockRestore();
+  });
+});
+
+describe('getTalkBackend', () => {
+  it('creates one Supabase client on first use, without persisting a session', () => {
+    expect(createClient).not.toHaveBeenCalled();
+
+    expect(getTalkBackend()).toBe(getTalkBackend());
+
+    expect(createClient).toHaveBeenCalledTimes(1);
+    expect(createClient).toHaveBeenCalledWith('https://x.supabase.co', 'sb_publishable_x', {
+      auth: { persistSession: false },
+    });
   });
 });

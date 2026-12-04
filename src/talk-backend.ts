@@ -1,6 +1,7 @@
 import { createClient, type RealtimeChannel, type SupabaseClient } from '@supabase/supabase-js';
 
 import { loadConfig } from './config';
+import { toHex } from './device-id';
 
 export type TalkHandlers = {
   onPhaseRow: (row: unknown) => void;
@@ -58,14 +59,14 @@ export function createSupabaseTalkBackend(client: SupabaseClient): TalkBackend {
 }
 
 // Presence state is visible to every phone: publish a one-way hash, never the device id that
-// identifies the device's votes. Without WebCrypto (non-secure context) the server picks a random
-// per-connection key, so that tab still counts, just not deduplicated.
-export async function presenceKeyFor(deviceId: string): Promise<string | undefined> {
+// identifies the device's votes. Without WebCrypto (non-secure context) the key is '', the
+// library default, and the server assigns a random key per connection: the tab still counts.
+export async function presenceKeyFor(deviceId: string): Promise<string> {
   try {
     const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(deviceId));
-    return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
+    return toHex(new Uint8Array(digest));
   } catch {
-    return undefined;
+    return '';
   }
 }
 

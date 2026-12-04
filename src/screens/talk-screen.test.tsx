@@ -5,11 +5,21 @@ import { fakeTalkBackend } from '../testing/fake-talk-backend';
 import { TalkScreen } from './talk-screen';
 
 describe('TalkScreen', () => {
-  it('waits until the phase is known', async () => {
+  it('shows only a connecting indicator until the phase is known', async () => {
     const { backend } = fakeTalkBackend();
     backend.fetchPhaseRow.mockReturnValue(new Promise(() => undefined));
 
     await render(<TalkScreen backend={backend} deviceId="device-1" />);
+
+    expect(screen.getByLabelText(copy.connecting)).toBeOnTheScreen();
+    expect(screen.queryByText(copy.waiting.title)).toBeNull();
+  });
+
+  it('shows the waiting screen when the talk is in the waiting phase', async () => {
+    const { backend } = fakeTalkBackend([{ phase: 'waiting', revision: 0 }]);
+
+    await render(<TalkScreen backend={backend} deviceId="device-1" />);
+    await act(async () => {});
 
     expect(screen.getByRole('header', { name: copy.waiting.title })).toBeOnTheScreen();
   });
