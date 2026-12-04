@@ -1,6 +1,6 @@
 -- Run with `supabase test db` against a local stack (pgTAP).
 begin;
-select plan(11);
+select plan(12);
 
 select is((select phase from public.talk_phase), 'waiting', 'starts in the waiting phase');
 select is((select count(*)::int from public.talk_phase), 1, 'holds exactly one row');
@@ -23,6 +23,11 @@ select ok(
     where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'talk_phase'
   ),
   'is published to realtime'
+);
+
+select table_privs_are(
+  'public', 'talk_phase', 'anon', array['SELECT'],
+  'anon holds only the read privilege, explicitly granted'
 );
 
 -- The public client: anon reads, never writes (SPEC S2).
