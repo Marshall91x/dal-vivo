@@ -16,7 +16,7 @@ describe('TalkScreen', () => {
   });
 
   it('shows the waiting screen when the talk is in the waiting phase', async () => {
-    const { backend } = fakeTalkBackend([{ phase: 'waiting', revision: 0 }]);
+    const { backend } = fakeTalkBackend([{ phase: 'waiting', revision: 0, closed: false }]);
 
     await render(<TalkScreen backend={backend} deviceId="device-1" />);
     await act(async () => {});
@@ -29,20 +29,20 @@ describe('TalkScreen', () => {
     ['candidates', copy.phaseTitles.candidates],
     ['reveal', copy.phaseTitles.reveal],
   ])('shows the %s screen when the presenter opens it', async (phase, title) => {
-    const { backend, live } = fakeTalkBackend([{ phase: 'waiting', revision: 0 }]);
+    const { backend, live } = fakeTalkBackend([{ phase: 'waiting', revision: 0, closed: false }]);
     await render(<TalkScreen backend={backend} deviceId="device-1" />);
 
-    await act(async () => live().onPhaseRow({ phase, revision: 1 }));
+    await act(async () => live().onPhaseRow({ phase, revision: 1, closed: false }));
 
     expect(screen.getByRole('header', { name: title })).toBeOnTheScreen();
   });
 
   it('goes back to the waiting screen after a reset', async () => {
-    const { backend, live } = fakeTalkBackend([{ phase: 'reveal', revision: 3 }]);
+    const { backend, live } = fakeTalkBackend([{ phase: 'reveal', revision: 3, closed: false }]);
     await render(<TalkScreen backend={backend} deviceId="device-1" />);
     await act(async () => {});
 
-    await act(async () => live().onPhaseRow({ phase: 'waiting', revision: 4 }));
+    await act(async () => live().onPhaseRow({ phase: 'waiting', revision: 4, closed: false }));
 
     expect(screen.getByRole('header', { name: copy.waiting.title })).toBeOnTheScreen();
   });

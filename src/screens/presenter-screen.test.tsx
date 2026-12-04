@@ -41,6 +41,19 @@ describe('PresenterScreen', () => {
     expect(backend.connect).not.toHaveBeenCalled();
   });
 
+  it('keeps connecting when the check fails for the network, instead of calling the link invalid', async () => {
+    const { backend } = fakeTalkBackend();
+    backend.checkPresenterCode.mockRejectedValue(new Error('offline'));
+
+    await render(<PresenterScreen backend={backend} code="code-1" publicUrl={publicUrl} />);
+    await act(async () => {});
+
+    expect(screen.getByLabelText(copy.connecting)).toBeOnTheScreen();
+    expect(screen.queryByText(copy.presenter.invalidLink)).toBeNull();
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(backend.connect).not.toHaveBeenCalled();
+  });
+
   it('follows the talk without counting itself among the connected devices', async () => {
     const { backend } = await presenter({ phase: 'waiting', revision: 0, closed: false });
 

@@ -16,8 +16,8 @@ export function parsePhaseRow(row: unknown): PhaseSnapshot | null {
   const { phase, revision, closed } = row as Record<string, unknown>;
   if (!phases.includes(phase as Phase)) return null;
   if (typeof revision !== 'number' || !Number.isSafeInteger(revision)) return null;
-  // Anything but a literal true reads as open: the server enforces closing anyway.
-  return { phase: phase as Phase, revision, closed: closed === true };
+  if (typeof closed !== 'boolean') return null;
+  return { phase: phase as Phase, revision, closed };
 }
 
 // A read and a realtime event can arrive in any order: only a newer revision moves the phone.

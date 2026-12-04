@@ -20,7 +20,7 @@ const render = async (backend: ReturnType<typeof fakeTalkBackend>['backend']) =>
 
 describe('useTalk', () => {
   it('reads the current phase on mount, even before realtime connects', async () => {
-    const { backend } = fakeTalkBackend([{ phase: 'survey', revision: 1 }]);
+    const { backend } = fakeTalkBackend([{ phase: 'survey', revision: 1, closed: false }]);
 
     const { result } = await render(backend);
 
@@ -38,18 +38,18 @@ describe('useTalk', () => {
   });
 
   it('switches phase on a realtime change without reloading', async () => {
-    const { backend, live } = fakeTalkBackend([{ phase: 'waiting', revision: 0 }]);
+    const { backend, live } = fakeTalkBackend([{ phase: 'waiting', revision: 0, closed: false }]);
     const { result } = await render(backend);
 
-    await act(async () => live().onPhaseRow({ phase: 'candidates', revision: 2 }));
+    await act(async () => live().onPhaseRow({ phase: 'candidates', revision: 2, closed: false }));
 
     expect(result.current.phase).toBe('candidates');
   });
 
   it('re-reads the phase after a rejoin and catches the change it missed offline', async () => {
     const { backend, live } = fakeTalkBackend([
-      { phase: 'waiting', revision: 0 },
-      { phase: 'reveal', revision: 3 },
+      { phase: 'waiting', revision: 0, closed: false },
+      { phase: 'reveal', revision: 3, closed: false },
     ]);
     const { result } = await render(backend);
 
@@ -60,8 +60,8 @@ describe('useTalk', () => {
 
   it('re-reads the phase when the phone comes back to the page', async () => {
     const { backend } = fakeTalkBackend([
-      { phase: 'waiting', revision: 0 },
-      { phase: 'candidates', revision: 2 },
+      { phase: 'waiting', revision: 0, closed: false },
+      { phase: 'candidates', revision: 2, closed: false },
     ]);
     const { result } = await render(backend);
 
@@ -71,7 +71,7 @@ describe('useTalk', () => {
   });
 
   it('does not re-read when the page goes to the background', async () => {
-    const { backend } = fakeTalkBackend([{ phase: 'waiting', revision: 0 }]);
+    const { backend } = fakeTalkBackend([{ phase: 'waiting', revision: 0, closed: false }]);
     await render(backend);
 
     await act(async () => appStateListener()('background'));
@@ -87,14 +87,14 @@ describe('useTalk', () => {
     );
     const { result } = await render(backend);
 
-    await act(async () => live().onPhaseRow({ phase: 'candidates', revision: 2 }));
-    await act(async () => resolveRead({ phase: 'survey', revision: 1 }));
+    await act(async () => live().onPhaseRow({ phase: 'candidates', revision: 2, closed: false }));
+    await act(async () => resolveRead({ phase: 'survey', revision: 1, closed: false }));
 
     expect(result.current.phase).toBe('candidates');
   });
 
   it('survives a failed read and recovers on the next rejoin', async () => {
-    const { backend, live } = fakeTalkBackend([{ phase: 'survey', revision: 1 }]);
+    const { backend, live } = fakeTalkBackend([{ phase: 'survey', revision: 1, closed: false }]);
     backend.fetchPhaseRow.mockRejectedValueOnce(new Error('offline'));
     const { result } = await render(backend);
     expect(result.current.phase).toBeNull();

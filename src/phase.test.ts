@@ -10,16 +10,11 @@ describe('parsePhaseRow', () => {
   });
 
   it.each([
-    ['missing', { phase: 'survey', revision: 3 }],
-    ['not a boolean', { phase: 'survey', revision: 3, closed: 'true' }],
-  ])('treats a closed flag that is %s as an open phase', (_, row) => {
-    expect(parsePhaseRow(row)).toEqual({ phase: 'survey', revision: 3, closed: false });
-  });
-
-  it.each([
     ['an unknown phase', { phase: 'sondaggio', revision: 1 }],
     ['a missing revision', { phase: 'survey' }],
     ['a non-integer revision', { phase: 'survey', revision: '1' }],
+    ['a missing closed flag', { phase: 'survey', revision: 1 }],
+    ['a non-boolean closed flag', { phase: 'survey', revision: 1, closed: 'true' }],
     ['null', null],
     ['a string', 'survey'],
   ])('rejects %s', (_, row) => {
