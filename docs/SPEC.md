@@ -22,6 +22,10 @@ App web (Expo/React Native, export web) usata dal pubblico del talk del 12/12/20
 | S14 | Reazioni live: solo issue, costruita dal vivo il 12/12. |
 | S15 | Playwright approvato per E2E. |
 | S16 | Nome «Dal vivo», URL `dalvivo.vercel.app` (fallback `dalvivo-talk`). |
+| S17 | Test unitari con Jest (`jest-expo`) e React Native Testing Library. |
+| S18 | Stile con NativeWind; nome e palette in un'unica fonte (`src/theme/brand.json`). |
+| S19 | Schema Supabase solo tramite migrazioni versionate nel repo. |
+| S20 | Repo pubblico su GitHub (`Marshall91x/dal-vivo`), cancellato dopo il talk. Vercel collegato al repo: produzione da `develop`, anteprima per ogni PR. CI con GitHub Actions. |
 
 ## Pagella dei candidati (dati reali, esperimento del 27/11/2026)
 
@@ -36,7 +40,7 @@ App web (Expo/React Native, export web) usata dal pubblico del talk del 12/12/20
 
 ## Issue (fette verticali, in ordine)
 
-1. **Impalcatura** — progetto Expo web, AGENTS.md (derivato da IfThenElse), tema scuro, CI GitLab con lint+test, deploy Vercel di una pagina «Il talk sta per iniziare».
+1. **Impalcatura** — progetto Expo web, AGENTS.md (derivato dalle regole dei nostri progetti Expo), tema scuro con NativeWind, CI GitHub Actions, deploy Vercel collegato al repo di una pagina «Il talk sta per iniziare».
 2. **Fasi condivise** — stato della fase su Supabase, telefoni che seguono la fase in realtime, contatore persone collegate.
 3. **Vista presentatore** — link segreto, cambio fase protetto lato backend, QR enorme, «Azzera tutto» con conferma.
 4. **Sondaggio** — voto anonimo per dispositivo, modificabile a fase aperta; «Voto registrato ✓»; schermo grande: conteggio live, percentuali alla chiusura.

@@ -1,7 +1,7 @@
 # AGENTS.md — Dal vivo
 
-Operating contract for coding agents. Derived from the IfThenElse contract and reduced to what
-a one-day web app needs. The user's explicit request wins; when it conflicts with a recorded
+Operating contract for coding agents. Derived from the rules of our Expo projects and reduced to
+what a one-day web app needs. The user's explicit request wins; when it conflicts with a recorded
 decision, explain the consequence before changing it.
 
 ## 1. Language
@@ -17,6 +17,10 @@ decision, explain the consequence before changing it.
 4. existing implementation.
 
 When sources disagree, follow the higher one and say so. Never average or choose silently.
+
+**Open decisions: stop and ask.** If the issue or `docs/SPEC.md` leaves a product, functional,
+security or visual decision open, ask the user before implementing anything that depends on it.
+Prepare the safe parts first, then ask one concrete question with the tradeoff. Never assume.
 
 ## 3. Product invariants
 
@@ -39,17 +43,18 @@ When sources disagree, follow the higher one and say so. Never average or choose
 | Responsibility | Choice |
 |---|---|
 | Platform | Expo (SDK of `package.json`), React Native Web |
-| Styling | `StyleSheet` + tokens in `src/theme/tokens.ts` |
-| Backend | Supabase (from DV-02), schema only through versioned migrations in `supabase/` |
-| Unit tests | Jest (`jest-expo`) + React Native Testing Library |
+| Styling | NativeWind (Tailwind 3); colors only from `src/theme/brand.json` (S18) |
+| Backend | Supabase (from DV-02), schema only through versioned migrations in `supabase/` (S19) |
+| Unit tests | Jest (`jest-expo`) + React Native Testing Library (S17) |
 | E2E | Playwright (DV-07) |
-| Hosting | Vercel, deployed through the CLI |
+| Hosting | Vercel Git integration: production from `develop`, a preview per pull request (S20) |
 
 ```text
-App.tsx          entry point, thin
+App.tsx          entry point, thin (Expo naming, exception to kebab-case like index.ts)
 src/screens/     one file per screen, with its test next to it
-src/theme/       tokens
+src/theme/       brand.json: app name and palette, shared with app.config.ts and Tailwind
 src/copy.ts      Italian copy
+src/config.ts    the only reader of EXPO_PUBLIC_* variables
 supabase/        migrations
 docs/SPEC.md     specification
 ```
@@ -72,15 +77,16 @@ docs/SPEC.md     specification
 - Keep the diff inside the active issue.
 - Tests are part of the work, not an extra: every behavior gets a test, written first where
   practical. A bug fix starts with a failing test.
-- Work on a branch `<type>/DV-NN-<slug>`, open a merge request to `develop` titled like the
-  issue. Never commit directly to `develop` or `main`. Use `Closes #N` only when every acceptance
-  criterion is met, otherwise `Parte di #N`.
+- Work on a branch `<type>/DV-NN-<slug>`, open a pull request (`gh pr create`) to `develop`
+  titled like the issue. Never commit directly to `develop` or `main`. Use `Closes #N` only when
+  every acceptance criterion is met, otherwise `Parte di #N`. Merging belongs to the user.
 - Ask before: new dependencies, schema or security changes outside the issue, CI changes outside
   their issue, destructive Git or filesystem operations, anything touching the talk's live data.
 
 ## 8. Quality gates
 
-Every change passes, and the merge request reports:
+Every change passes locally and in the GitHub Actions `verify` workflow, and the pull request
+reports:
 
 ```bash
 npm run typecheck

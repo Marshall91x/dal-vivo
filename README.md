@@ -11,16 +11,17 @@ npm install
 npm run web            # server di sviluppo
 ```
 
-Verifiche: `npm run typecheck`, `npm run lint`, `npm test`, `npm run export:web`.
+Verifiche (le stesse della GitHub Action `verify`): `npm run typecheck`, `npm run lint`,
+`npm test`, `npm run export:web`.
 
-## Deploy (Vercel, da CLI)
+## Deploy (Vercel)
 
-Una tantum: `npm i -g vercel` e `vercel login`.
+Il progetto Vercel `dalvivo` è collegato a questo repo (SPEC S20):
 
-```bash
-npm run export:web
-vercel deploy dist --prod
-```
+- ogni push su `develop` pubblica in produzione su https://dalvivo.vercel.app;
+- ogni pull request riceve un'anteprima con il suo URL.
 
-Le variabili `EXPO_PUBLIC_*` vengono incorporate nel bundle al momento dell'export, quindi
-l'export va fatto con il `.env` corretto.
+Vercel costruisce l'app con `vercel.json` (`npm run export:web` → `dist`). Le variabili
+`EXPO_PUBLIC_*` vengono incorporate nel bundle durante quella build e si leggono quindi dalle
+impostazioni del progetto Vercel (Settings → Environment Variables), non dal `.env` locale.
+Il `.env` locale non viene mai caricato: è escluso da Git.
