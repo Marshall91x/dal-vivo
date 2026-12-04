@@ -7,10 +7,12 @@ import type { TalkBackend } from './talk-backend';
 export type TalkState = {
   // null until the first read: the phone does not know the phase yet.
   phase: Phase | null;
+  closed: boolean;
   connectedDevices: number;
 };
 
-export function useTalk(backend: TalkBackend, deviceId: string): TalkState {
+// deviceId null: the big screen, which follows the talk without counting itself (SPEC S11).
+export function useTalk(backend: TalkBackend, deviceId: string | null): TalkState {
   const [snapshot, setSnapshot] = useState<PhaseSnapshot | null>(null);
   const [connectedDevices, setConnectedDevices] = useState(0);
 
@@ -43,5 +45,9 @@ export function useTalk(backend: TalkBackend, deviceId: string): TalkState {
     };
   }, [backend, deviceId]);
 
-  return { phase: snapshot?.phase ?? null, connectedDevices };
+  return {
+    phase: snapshot?.phase ?? null,
+    closed: snapshot?.closed ?? false,
+    connectedDevices,
+  };
 }

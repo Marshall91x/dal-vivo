@@ -104,6 +104,24 @@ describe('useTalk', () => {
     expect(result.current.phase).toBe('survey');
   });
 
+  it('exposes whether the presenter closed the phase', async () => {
+    const { backend, live } = fakeTalkBackend([{ phase: 'survey', revision: 1, closed: false }]);
+    const { result } = await render(backend);
+    expect(result.current.closed).toBe(false);
+
+    await act(async () => live().onPhaseRow({ phase: 'survey', revision: 2, closed: true }));
+
+    expect(result.current.closed).toBe(true);
+  });
+
+  it('passes a null device id through, so the big screen watches without being counted', async () => {
+    const { backend } = fakeTalkBackend();
+
+    await renderHook(() => useTalk(backend, null));
+
+    expect(backend.connect).toHaveBeenCalledWith(null, expect.anything());
+  });
+
   it('exposes the number of connected devices', async () => {
     const { backend, live } = fakeTalkBackend();
     const { result } = await render(backend);

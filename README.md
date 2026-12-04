@@ -34,3 +34,19 @@ progetto remoto: `supabase link --project-ref <project-ref>` e poi `supabase db 
 La GitHub Action `keep-alive` interroga Supabase ogni giorno fino al 22/12 (SPEC S23), così il
 progetto gratuito non va in pausa tra una replica e l'altra. Legge dalle impostazioni del repo
 la variabile `SUPABASE_URL` e il secret `SUPABASE_KEY` (la chiave publishable).
+
+## Vista presentatore
+
+Lo schermo grande si apre con il link segreto `https://dalvivo.vercel.app/#presenter=<codice>`
+(SPEC S2). Il codice sta dopo `#`, quindi non arriva mai al server, e l'app lo toglie subito
+dalla barra degli indirizzi. Non è nel repo né nel bundle: sul database c'è solo il suo SHA-256,
+e le funzioni `presenter_*` rifiutano ogni comando senza il codice giusto.
+
+Per impostarlo o cambiarlo (conserva il codice in un posto privato):
+
+```bash
+code=$(openssl rand 32 | base64 | tr '+/' '-_' | tr -d '=')
+hash=$(printf '%s' "$code" | shasum -a 256 | cut -d' ' -f1)
+supabase db query --linked "insert into private.presenter_code (code_hash) values (decode('$hash', 'hex'))
+  on conflict (id) do update set code_hash = excluded.code_hash"
+```

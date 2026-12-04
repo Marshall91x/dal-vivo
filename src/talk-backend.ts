@@ -2,6 +2,7 @@ import { createClient, type RealtimeChannel, type SupabaseClient } from '@supaba
 
 import { loadConfig } from './config';
 import { toHex } from './device-id';
+import type { Phase } from './phase';
 
 export type TalkHandlers = {
   onPhaseRow: (row: unknown) => void;
@@ -13,15 +14,26 @@ export type TalkHandlers = {
 // The narrow seam between the screens and Supabase, so the sync logic is testable without network.
 export type TalkBackend = {
   fetchPhaseRow: () => Promise<unknown>;
-  connect: (deviceId: string, handlers: TalkHandlers) => () => void;
+  // A null device id watches without being counted: the big screen is not a person (SPEC S11).
+  connect: (deviceId: string | null, handlers: TalkHandlers) => () => void;
+  // Presenter commands: server functions that refuse a wrong code (SPEC S2, S4).
+  checkPresenterCode: (code: string) => Promise<boolean>;
+  setPhase: (code: string, phase: Phase) => Promise<void>;
+  closePhase: (code: string) => Promise<void>;
+  resetTalk: (code: string) => Promise<void>;
 };
 
 export function createSupabaseTalkBackend(client: SupabaseClient): TalkBackend {
+  const call = async (fn: string, args: Record<string, string>) => {
+    const { data, error } = await client.rpc(fn, args);
+    if (error) throw error;
+    return data;
+  };
   return {
     async fetchPhaseRow() {
       const { data, error } = await client
         .from('talk_phase')
-        .select('phase, revision')
+        .select('phase, revision, closed')
         .eq('id', 1)
         .single();
       if (error) throw error;
@@ -30,10 +42,14 @@ export function createSupabaseTalkBackend(client: SupabaseClient): TalkBackend {
     connect(deviceId, handlers) {
       let channel: RealtimeChannel | undefined;
       let closed = false;
-      void presenceKeyFor(deviceId).then((key) => {
+      const key = deviceId === null ? Promise.resolve(null) : presenceKeyFor(deviceId);
+      void key.then((key) => {
         if (closed) return;
         // Keyed per device so several tabs on one phone count once (SPEC S11).
-        const joined = client.channel('talk', { config: { presence: { key } } });
+        const joined = client.channel(
+          'talk',
+          key === null ? undefined : { config: { presence: { key } } },
+        );
         channel = joined;
         joined
           .on(
@@ -41,19 +57,32 @@ export function createSupabaseTalkBackend(client: SupabaseClient): TalkBackend {
             { event: 'UPDATE', schema: 'public', table: 'talk_phase' },
             (change) => handlers.onPhaseRow(change.new),
           )
+          // shortcut: anyone with the publishable key can join and inflate the count; accepted as
+          // cosmetic, it decides nothing (DV-03).
           .on('presence', { event: 'sync' }, () =>
             handlers.onConnectedDevicesChange(Object.keys(joined.presenceState()).length),
           )
           .subscribe((status) => {
             if (status !== 'SUBSCRIBED') return;
             handlers.onSubscribed();
-            void joined.track({});
+            if (key !== null) void joined.track({});
           });
       });
       return () => {
         closed = true;
         if (channel) void client.removeChannel(channel);
       };
+    },
+    // Anything but a literal true is a wrong code: the server answers a boolean.
+    checkPresenterCode: async (code) => (await call('presenter_check', { code })) === true,
+    setPhase: async (code, phase) => {
+      await call('presenter_set_phase', { code, next_phase: phase });
+    },
+    closePhase: async (code) => {
+      await call('presenter_close_phase', { code });
+    },
+    resetTalk: async (code) => {
+      await call('presenter_reset', { code });
     },
   };
 }

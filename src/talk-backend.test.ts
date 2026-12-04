@@ -17,7 +17,9 @@ jest.mock('./config', () => ({
 type Listener = (payload: { new?: unknown }) => void;
 
 // Hand-written stand-in for the few supabase-js calls the adapter makes.
-function fakeClient(read: { data: unknown; error: unknown }) {
+type Result = { data: unknown; error: unknown };
+
+function fakeClient(read: Result, rpcResult: Result = { data: null, error: null }) {
   const listeners = new Map<string, Listener>();
   let onStatus: (status: string) => void = () => undefined;
   let presence: Record<string, unknown[]> = {};
@@ -49,6 +51,7 @@ function fakeClient(read: { data: unknown; error: unknown }) {
     from: jest.fn(() => query),
     channel: jest.fn(() => channel),
     removeChannel: jest.fn(() => Promise.resolve('ok')),
+    rpc: jest.fn(() => Promise.resolve(rpcResult)),
   };
   return {
     client,
@@ -74,12 +77,13 @@ async function connected(fake: ReturnType<typeof fakeClient>, talkHandlers = han
 
 describe('createSupabaseTalkBackend', () => {
   it('reads the single phase row', async () => {
-    const fake = fakeClient({ data: { phase: 'survey', revision: 1 }, error: null });
+    const row = { phase: 'survey', revision: 1, closed: false };
+    const fake = fakeClient({ data: row, error: null });
     const backend = createSupabaseTalkBackend(fake.client as unknown as SupabaseClient);
 
-    await expect(backend.fetchPhaseRow()).resolves.toEqual({ phase: 'survey', revision: 1 });
+    await expect(backend.fetchPhaseRow()).resolves.toEqual(row);
     expect(fake.client.from).toHaveBeenCalledWith('talk_phase');
-    expect(fake.query.select).toHaveBeenCalledWith('phase, revision');
+    expect(fake.query.select).toHaveBeenCalledWith('phase, revision, closed');
     expect(fake.query.eq).toHaveBeenCalledWith('id', 1);
   });
 
@@ -138,6 +142,22 @@ describe('createSupabaseTalkBackend', () => {
     expect(talkHandlers.onConnectedDevicesChange).toHaveBeenCalledWith(2);
   });
 
+  it('watches without being counted when there is no device id', async () => {
+    const fake = fakeClient({ data: null, error: null });
+    const backend = createSupabaseTalkBackend(fake.client as unknown as SupabaseClient);
+    const talkHandlers = handlers();
+
+    backend.connect(null, talkHandlers);
+    await waitFor(() => expect(fake.client.channel).toHaveBeenCalledWith('talk', undefined));
+    fake.status('SUBSCRIBED');
+    fake.setPresence({ a: [{}], b: [{}] });
+    fake.emit('presence:sync');
+
+    expect(fake.channel.track).not.toHaveBeenCalled();
+    expect(talkHandlers.onSubscribed).toHaveBeenCalledTimes(1);
+    expect(talkHandlers.onConnectedDevicesChange).toHaveBeenCalledWith(2);
+  });
+
   it('removes the channel on disconnect', async () => {
     const fake = fakeClient({ data: null, error: null });
     const { disconnect } = await connected(fake);
@@ -161,6 +181,48 @@ describe('createSupabaseTalkBackend', () => {
     digest.mockRestore();
 
     expect(fake.client.channel).not.toHaveBeenCalled();
+  });
+});
+
+describe('presenter commands', () => {
+  const backendWith = (rpcResult: Result) => {
+    const fake = fakeClient({ data: null, error: null }, rpcResult);
+    return { fake, backend: createSupabaseTalkBackend(fake.client as unknown as SupabaseClient) };
+  };
+
+  it.each([true, false])('asks the server whether the code is valid (%s)', async (valid) => {
+    const { fake, backend } = backendWith({ data: valid, error: null });
+
+    await expect(backend.checkPresenterCode('code-1')).resolves.toBe(valid);
+    expect(fake.client.rpc).toHaveBeenCalledWith('presenter_check', { code: 'code-1' });
+  });
+
+  it('treats an unexpected answer as an invalid code', async () => {
+    const { backend } = backendWith({ data: 'yes', error: null });
+
+    await expect(backend.checkPresenterCode('code-1')).resolves.toBe(false);
+  });
+
+  it('sends every command with the code to its server function', async () => {
+    const { fake, backend } = backendWith({ data: null, error: null });
+
+    await backend.setPhase('code-1', 'candidates');
+    await backend.closePhase('code-1');
+    await backend.resetTalk('code-1');
+
+    expect(fake.client.rpc.mock.calls).toEqual([
+      ['presenter_set_phase', { code: 'code-1', next_phase: 'candidates' }],
+      ['presenter_close_phase', { code: 'code-1' }],
+      ['presenter_reset', { code: 'code-1' }],
+    ]);
+  });
+
+  it('rethrows a refused command so the screen can say it failed', async () => {
+    const error = { code: '28P01', message: 'invalid presenter code' };
+    const { backend } = backendWith({ data: null, error });
+
+    await expect(backend.setPhase('wrong', 'survey')).rejects.toBe(error);
+    await expect(backend.checkPresenterCode('wrong')).rejects.toBe(error);
   });
 });
 
