@@ -72,11 +72,13 @@ function PresenterConsole({ backend, code, publicUrl }: Omit<Props, 'onInvalidCo
   if (phase === null) return <ConnectingScreen />;
 
   const index = phases.indexOf(phase);
-  const run = (command: (code: string) => Promise<void>) => {
+  // shortcut: a request that never settles keeps the commands disabled; reloading the page recovers
+  // (the code stays in the tab). Add a timeout if the venue network proves that flaky.
+  const run = (command: () => Promise<void>) => {
     setBusy(true);
     setAskingReset(false);
     setFailed(false);
-    command(code)
+    command()
       // Refused, or the reply was lost (the server may still have applied it).
       .catch(() => setFailed(true))
       // Show the phase the server has before the next command: realtime may come later or never.
@@ -84,7 +86,7 @@ function PresenterConsole({ backend, code, publicUrl }: Omit<Props, 'onInvalidCo
       .finally(() => setBusy(false));
   };
   const goTo = (target: Phase | undefined) =>
-    target && run((c) => backend.setPhase(c, phase, target));
+    target && run(() => backend.setPhase(code, phase, target));
   const canClose = !closed && (phase === 'survey' || phase === 'candidates');
 
   return (
@@ -129,7 +131,10 @@ function PresenterConsole({ backend, code, publicUrl }: Omit<Props, 'onInvalidCo
             {copy.presenter.resetQuestion}
           </Text>
           <View className="flex-row flex-wrap justify-center gap-3">
-            <Command label={copy.presenter.resetConfirm} onPress={() => run(backend.resetTalk)} />
+            <Command
+              label={copy.presenter.resetConfirm}
+              onPress={() => run(() => backend.resetTalk(code))}
+            />
             <Command label={copy.presenter.resetCancel} onPress={() => setAskingReset(false)} />
           </View>
         </View>
@@ -148,7 +153,7 @@ function PresenterConsole({ backend, code, publicUrl }: Omit<Props, 'onInvalidCo
           <Command
             label={copy.presenter.close}
             disabled={busy || !canClose}
-            onPress={() => run((c) => backend.closePhase(c, phase))}
+            onPress={() => run(() => backend.closePhase(code, phase))}
           />
           <Command
             label={copy.presenter.reset}

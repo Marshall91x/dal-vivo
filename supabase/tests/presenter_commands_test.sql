@@ -1,7 +1,7 @@
 -- Run with `supabase test db` against a local stack (pgTAP).
 -- Presenter commands (SPEC S2, S4): only a caller holding the presenter code changes the phase.
 begin;
-select plan(28);
+select plan(29);
 
 -- No code configured yet: nobody is the presenter, not even with an empty or null code.
 set local role anon;
@@ -47,7 +47,7 @@ select lives_ok(
 select is((select phase from public.talk_phase), 'survey', 'the phase is the requested one');
 select throws_ok(
   $$select public.presenter_set_phase('test-code', 'survey', 'sondaggio')$$,
-  '23514', null, 'rejects an unknown phase even with the right code'
+  'PT409', null, 'rejects an unknown phase even with the right code'
 );
 
 -- A command carries the phase it starts from: one sent from a stale screen is refused, so a
@@ -61,6 +61,11 @@ select throws_ok(
   $$select public.presenter_close_phase('test-code', 'candidates')$$,
   'PT409', 'presenter command does not match the current phase',
   'refuses to close a phase the presenter is not looking at'
+);
+select throws_ok(
+  $$select public.presenter_set_phase('test-code', 'survey', 'reveal')$$,
+  'PT409', 'presenter command does not match the current phase',
+  'refuses a jump to a phase that is not next to the current one'
 );
 select throws_ok(
   $$select public.presenter_set_phase('test-code', 'survey', 'survey')$$,
@@ -85,12 +90,13 @@ select throws_ok(
   'PT409', null, 'only voting phases can be closed'
 );
 
-select public.presenter_set_phase('test-code', 'reveal', 'survey');
+select public.presenter_set_phase('test-code', 'reveal', 'candidates');
+select public.presenter_set_phase('test-code', 'candidates', 'survey');
 select public.presenter_close_phase('test-code', 'survey');
 select public.presenter_reset('test-code');
 select results_eq(
   $$select phase, closed, revision from public.talk_phase$$,
-  $$values ('waiting'::text, false, 7::bigint)$$,
+  $$values ('waiting'::text, false, 8::bigint)$$,
   'reset updates the same row back to an open waiting phase, with a newer revision'
 );
 

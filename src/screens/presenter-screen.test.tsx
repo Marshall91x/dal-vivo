@@ -146,6 +146,23 @@ describe('PresenterScreen', () => {
     }
   });
 
+  it('shows only the connecting indicator while the phase is not known yet', async () => {
+    const { backend } = fakeTalkBackend();
+    backend.fetchPhaseRow.mockReturnValue(new Promise(() => undefined));
+    await render(
+      <PresenterScreen
+        backend={backend}
+        code="code-1"
+        publicUrl={publicUrl}
+        onInvalidCode={onInvalidCode}
+      />,
+    );
+    await act(async () => {});
+
+    expect(screen.getByLabelText(copy.connecting)).toBeOnTheScreen();
+    expect(screen.queryByRole('button')).toBeNull();
+  });
+
   it('follows the talk without counting itself among the connected devices', async () => {
     const { backend } = await presenter({ phase: 'waiting', revision: 0, closed: false });
 
@@ -164,23 +181,26 @@ describe('PresenterScreen', () => {
       });
       // react-native-web encodes utf8 SVG data URIs itself: encoding them here breaks the image.
       expect(qr.props.source).toEqual({
-        uri: `data:image/svg+xml;utf8,${jest.mocked(renderSVG).mock.results[0].value}`,
+        uri: `data:image/svg+xml;utf8,${jest.mocked(renderSVG).mock.results.at(-1)?.value}`,
       });
       expect(screen.getByText('dalvivo.vercel.app')).toBeOnTheScreen();
       expect(screen.getByText(copy.phaseTitles.waiting)).toBeOnTheScreen();
     });
 
     it('makes the QR huge: 55% of the shorter side of the screen', async () => {
-      jest
+      const dimensions = jest
         .spyOn(Dimensions, 'get')
         .mockReturnValue({ width: 1920, height: 1080, scale: 1, fontScale: 1 });
-      await presenter({ phase: 'waiting', revision: 0, closed: false });
+      try {
+        await presenter({ phase: 'waiting', revision: 0, closed: false });
 
-      expect(screen.getByLabelText(copy.presenter.scanHint)).toHaveStyle({
-        width: 594,
-        height: 594,
-      });
-      jest.restoreAllMocks();
+        expect(screen.getByLabelText(copy.presenter.scanHint)).toHaveStyle({
+          width: 594,
+          height: 594,
+        });
+      } finally {
+        dimensions.mockRestore();
+      }
     });
 
     it('counts the connected people and promises anonymous data', async () => {
