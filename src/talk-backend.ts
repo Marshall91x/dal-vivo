@@ -60,10 +60,10 @@ export function createSupabaseTalkBackend(client: SupabaseClient): TalkBackend {
           )
           // On a cold start the database feed is ready after the join: a change in between is never
           // delivered, so re-read when the server confirms it.
-          .on('system', {}, (message: { extension?: string; status?: string }) => {
-            if (message.extension === 'postgres_changes' && message.status === 'ok') {
-              handlers.onSubscribed();
-            }
+          .on('system', {}, (message: unknown) => {
+            if (typeof message !== 'object' || message === null) return;
+            const { extension, status } = message as Record<string, unknown>;
+            if (extension === 'postgres_changes' && status === 'ok') handlers.onSubscribed();
           })
           // shortcut: anyone with the publishable key can join and inflate the count; accepted as
           // cosmetic, it decides nothing (DV-03).

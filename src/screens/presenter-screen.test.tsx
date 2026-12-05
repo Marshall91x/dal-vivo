@@ -88,6 +88,57 @@ describe('PresenterScreen', () => {
     expect(onInvalidCode).not.toHaveBeenCalled();
   });
 
+  it('checks the code again by itself until the network answers', async () => {
+    jest.useFakeTimers();
+    try {
+      const { backend } = fakeTalkBackend([{ phase: 'waiting', revision: 0, closed: false }]);
+      backend.checkPresenterCode.mockRejectedValueOnce(new Error('offline'));
+      await render(
+        <PresenterScreen
+          backend={backend}
+          code="code-1"
+          publicUrl={publicUrl}
+          onInvalidCode={onInvalidCode}
+        />,
+      );
+      await act(async () => {});
+      expect(backend.connect).not.toHaveBeenCalled();
+
+      await act(async () => jest.advanceTimersByTime(3000));
+
+      expect(backend.checkPresenterCode).toHaveBeenCalledTimes(2);
+      expect(backend.connect).toHaveBeenCalledWith(null, expect.anything());
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('ignores a check that answers after the screen is gone', async () => {
+    jest.useFakeTimers();
+    try {
+      const { backend } = fakeTalkBackend();
+      let answer: (valid: boolean) => void = () => undefined;
+      backend.checkPresenterCode.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+      const { unmount } = await render(
+        <PresenterScreen
+          backend={backend}
+          code="code-1"
+          publicUrl={publicUrl}
+          onInvalidCode={onInvalidCode}
+        />,
+      );
+
+      await act(async () => unmount());
+      await act(async () => answer(false));
+      await act(async () => jest.advanceTimersByTime(10000));
+
+      expect(onInvalidCode).not.toHaveBeenCalled();
+      expect(backend.checkPresenterCode).toHaveBeenCalledTimes(1);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it('follows the talk without counting itself among the connected devices', async () => {
     const { backend } = await presenter({ phase: 'waiting', revision: 0, closed: false });
 
@@ -198,11 +249,15 @@ describe('PresenterScreen', () => {
     let finish: () => void = () => undefined;
     backend.setPhase.mockReturnValueOnce(new Promise<void>((resolve) => (finish = resolve)));
 
-    await act(async () => fireEvent.press(button(copy.presenter.next)));
+    // Both presses land before React renders the disabled buttons.
+    await act(async () => {
+      fireEvent.press(button(copy.presenter.next));
+      fireEvent.press(button(copy.presenter.close));
+    });
+    expect(backend.setPhase).toHaveBeenCalledTimes(1);
+    expect(backend.closePhase).not.toHaveBeenCalled();
     expect(button(copy.presenter.previous)).toBeDisabled();
     expect(button(copy.presenter.reset)).toBeDisabled();
-    await act(async () => fireEvent.press(button(copy.presenter.previous)));
-    expect(backend.setPhase).toHaveBeenCalledTimes(1);
 
     await act(async () => finish());
     expect(button(copy.presenter.previous)).toBeEnabled();

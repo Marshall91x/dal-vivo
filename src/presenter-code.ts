@@ -1,3 +1,5 @@
+import { useEffect, useState } from 'react';
+
 type PresenterBrowser = {
   location: Pick<Location, 'hash' | 'pathname' | 'search'>;
   history: Pick<History, 'replaceState'>;
@@ -39,4 +41,16 @@ export function forgetPresenterCode(browser = currentBrowser()): void {
   } catch {
     // Storage blocked: nothing was kept.
   }
+}
+
+// The presenter code of this tab, also when the link is pasted into a tab already open: that
+// changes only the fragment, so the page does not reload.
+export function usePresenterCode(): string | null {
+  const [code, setCode] = useState(takePresenterCode);
+  useEffect(() => {
+    const onHashChange = () => setCode(takePresenterCode());
+    globalThis.addEventListener?.('hashchange', onHashChange);
+    return () => globalThis.removeEventListener?.('hashchange', onHashChange);
+  }, []);
+  return code;
 }

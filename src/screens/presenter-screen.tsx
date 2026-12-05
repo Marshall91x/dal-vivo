@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Image, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { renderSVG } from 'uqr';
 
@@ -8,6 +8,8 @@ import type { TalkBackend } from '../talk-backend';
 import brand from '../theme/brand.json';
 import { useTalk } from '../use-talk';
 import { ConnectingScreen } from './connecting-screen';
+
+const checkRetryMs = 3000;
 
 type Props = {
   backend: TalkBackend;
@@ -24,17 +26,23 @@ export function PresenterScreen({ backend, code, publicUrl, onInvalidCode }: Pro
 
   useEffect(() => {
     let active = true;
-    // A failed check (offline) keeps the connecting indicator: reloading the tab retries.
-    backend.checkPresenterCode(code).then(
-      (ok) => {
-        if (!active) return;
-        setValid(ok);
-        if (!ok) onInvalidCode();
-      },
-      () => undefined,
-    );
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    const check = () =>
+      backend.checkPresenterCode(code).then(
+        (ok) => {
+          if (!active) return;
+          setValid(ok);
+          if (!ok) onInvalidCode();
+        },
+        // Network failure: keep connecting and ask again, no action needed mid-talk.
+        () => {
+          if (active) retry = setTimeout(check, checkRetryMs);
+        },
+      );
+    void check();
     return () => {
       active = false;
+      clearTimeout(retry);
     };
   }, [backend, code, onInvalidCode]);
 
@@ -56,20 +64,26 @@ function PresenterConsole({ backend, code, publicUrl }: Omit<Props, 'onInvalidCo
   const { phase, closed, connectedDevices } = useTalk(backend, null);
   const [askingReset, setAskingReset] = useState(false);
   const [failed, setFailed] = useState(false);
-  // One command at a time: two requests in flight could reach the server in either order.
+  // One command at a time: two requests in flight could reach the server in either order. The ref
+  // locks at once, even before React renders the disabled buttons; the state drives the rendering.
+  const running = useRef(false);
   const [busy, setBusy] = useState(false);
 
   if (phase === null) return <ConnectingScreen />;
 
   const index = phases.indexOf(phase);
   const run = (command: (code: string) => Promise<void>) => {
-    if (busy) return;
+    if (running.current) return;
+    running.current = true;
     setBusy(true);
     setAskingReset(false);
     setFailed(false);
     command(code)
       .catch(() => setFailed(true))
-      .finally(() => setBusy(false));
+      .finally(() => {
+        running.current = false;
+        setBusy(false);
+      });
   };
   const goTo = (target: Phase | undefined) => target && run((c) => backend.setPhase(c, target));
   const canClose = !closed && (phase === 'survey' || phase === 'candidates');

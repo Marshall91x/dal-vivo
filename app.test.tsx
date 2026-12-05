@@ -3,8 +3,7 @@ import { act, render, screen } from '@testing-library/react-native';
 import App from './App';
 import { copy } from './src/copy';
 
-let mockPresenterCode: string | null = null;
-const mockCheckPresenterCode = jest.fn(() => new Promise<boolean>(() => undefined));
+const mockCheckPresenterCode = jest.fn((_code: string) => new Promise<boolean>(() => undefined));
 
 jest.mock('./src/talk-backend', () => ({
   getTalkBackend: () => ({
@@ -13,26 +12,44 @@ jest.mock('./src/talk-backend', () => ({
     checkPresenterCode: mockCheckPresenterCode,
   }),
 }));
-jest.mock('./src/presenter-code', () => ({
-  takePresenterCode: () => mockPresenterCode,
-  forgetPresenterCode: jest.fn(),
-}));
 
-// The presenter view builds the QR from the page origin, which Jest has no browser for.
-beforeAll(() => {
-  Object.defineProperty(globalThis, 'location', {
-    configurable: true,
-    value: { origin: 'https://dalvivo.vercel.app' },
-  });
+// Jest has no browser: stand in for the page the app reads the presenter link from.
+const listeners = new Map<string, () => void>();
+const stored = new Map<string, string>();
+const location = { origin: 'https://dalvivo.vercel.app', hash: '', pathname: '/', search: '' };
+const page = {
+  location,
+  history: { replaceState: jest.fn(() => (location.hash = '')) },
+  sessionStorage: {
+    getItem: (key: string) => stored.get(key) ?? null,
+    setItem: (key: string, value: string) => void stored.set(key, value),
+    removeItem: (key: string) => void stored.delete(key),
+  },
+  addEventListener: (type: string, listener: () => void) => listeners.set(type, listener),
+  removeEventListener: (type: string) => listeners.delete(type),
+};
+
+const openLink = (hash: string) => (page.location.hash = hash);
+const pasteLink = async (hash: string) => {
+  openLink(hash);
+  await act(async () => listeners.get('hashchange')?.());
+};
+
+beforeEach(() => {
+  for (const [key, value] of Object.entries(page)) {
+    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  }
+  page.location.hash = '';
+  stored.clear();
+  listeners.clear();
+  mockCheckPresenterCode.mockClear();
 });
-beforeEach(() => mockCheckPresenterCode.mockClear());
-afterAll(() => {
-  delete (globalThis as { location?: unknown }).location;
+afterEach(() => {
+  for (const key of Object.keys(page)) delete (globalThis as Record<string, unknown>)[key];
 });
 
 describe('App', () => {
   it('connects before showing any phase', async () => {
-    mockPresenterCode = null;
     await render(<App />);
 
     expect(screen.getByLabelText(copy.connecting)).toBeOnTheScreen();
@@ -40,29 +57,31 @@ describe('App', () => {
   });
 
   it('opens the presenter view from the secret link, checking the code on the server', async () => {
-    mockPresenterCode = 'code-1';
+    openLink('#presenter=code-1');
     await render(<App />);
+
+    expect(mockCheckPresenterCode).toHaveBeenCalledWith('code-1');
+    expect(page.history.replaceState).toHaveBeenCalled();
+  });
+
+  it('switches to the presenter view when the link is pasted into a tab already open', async () => {
+    await render(<App />);
+
+    await pasteLink('#presenter=code-1');
 
     expect(mockCheckPresenterCode).toHaveBeenCalledWith('code-1');
   });
 
-  it('switches to the presenter view when the link is pasted into a tab already open', async () => {
-    // Jest has no window: stand in for the two listener methods the app uses.
-    const listeners = new Map<string, () => void>();
-    Object.assign(globalThis, {
-      addEventListener: (type: string, listener: () => void) => listeners.set(type, listener),
-      removeEventListener: (type: string) => listeners.delete(type),
-    });
-    mockPresenterCode = null;
+  it('accepts the right link pasted into a tab that refused a wrong one', async () => {
+    mockCheckPresenterCode.mockImplementation((code) => Promise.resolve(code === 'code-1'));
+    openLink('#presenter=wrong');
     await render(<App />);
-    expect(mockCheckPresenterCode).not.toHaveBeenCalled();
+    await act(async () => {});
+    expect(screen.getByRole('header', { name: copy.presenter.invalidLink })).toBeOnTheScreen();
 
-    mockPresenterCode = 'code-1';
-    await act(async () => listeners.get('hashchange')?.());
+    await pasteLink('#presenter=code-1');
 
-    expect(mockCheckPresenterCode).toHaveBeenCalledWith('code-1');
-    expect(listeners.has('hashchange')).toBe(false);
-    delete (globalThis as { addEventListener?: unknown }).addEventListener;
-    delete (globalThis as { removeEventListener?: unknown }).removeEventListener;
+    expect(mockCheckPresenterCode).toHaveBeenLastCalledWith('code-1');
+    expect(screen.queryByText(copy.presenter.invalidLink)).toBeNull();
   });
 });

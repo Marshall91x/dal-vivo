@@ -141,6 +141,7 @@ describe('createSupabaseTalkBackend', () => {
     fake.emit('system:', { extension: 'postgres_changes', status: 'ok' });
     fake.emit('system:', { extension: 'postgres_changes', status: 'error' });
     fake.emit('system:', { extension: 'broadcast', status: 'ok' });
+    fake.emit('system:', null as unknown as Record<string, unknown>);
 
     // A change made between the join and the feed being ready is never delivered: re-read then.
     expect(talkHandlers.onSubscribed).toHaveBeenCalledTimes(2);
