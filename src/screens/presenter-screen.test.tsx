@@ -197,6 +197,7 @@ describe('PresenterScreen', () => {
 
       expect(screen.getByRole('header', { name: copy.phaseTitles.survey })).toBeOnTheScreen();
       expect(screen.queryByLabelText(copy.presenter.scanHint)).toBeNull();
+      expect(screen.getByText(copy.presenter.connectedDevices(0))).toBeOnTheScreen();
       await press(copy.presenter.previous);
       await press(copy.presenter.next);
 
@@ -354,6 +355,26 @@ describe('PresenterScreen', () => {
     await press(copy.presenter.next);
 
     expect(screen.getByTestId('command-status')).toHaveTextContent(copy.presenter.commandFailed);
+  });
+
+  it('reads the phase after a failed command too, since the server may have applied it', async () => {
+    const { backend } = await presenter({ phase: 'survey', revision: 1, closed: false });
+    // The reply is lost on the way back, but the server moved to candidates.
+    backend.setPhase.mockRejectedValueOnce(new Error('network'));
+    let deliver: (row: unknown) => void = () => undefined;
+    backend.fetchPhaseRow.mockReturnValueOnce(new Promise((resolve) => (deliver = resolve)));
+
+    await press(copy.presenter.next);
+    expect(screen.getByText(copy.presenter.commandFailed)).toBeOnTheScreen();
+    expect(button(copy.presenter.previous)).toBeDisabled();
+
+    await act(async () => deliver({ phase: 'candidates', revision: 2, closed: false }));
+    await press(copy.presenter.previous);
+
+    expect(backend.setPhase.mock.calls).toEqual([
+      ['code-1', 'candidates'],
+      ['code-1', 'survey'],
+    ]);
   });
 
   it('says when the server refuses a command, and clears it on the next success', async () => {

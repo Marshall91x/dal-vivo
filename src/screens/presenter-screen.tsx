@@ -93,9 +93,11 @@ function PresenterConsole({ backend, code, publicUrl }: Omit<Props, 'onInvalidCo
     setAskingReset(false);
     setFailed(false);
     command(code)
+      // A lost reply does not mean the server did nothing: mark the failure, then read either way.
+      .catch(() => setFailed(true))
       // Realtime may bring the new phase after the reply: read it now, and again until it comes,
       // so the next command never starts from a stale phase.
-      .then(readUntilApplied, () => setFailed(true))
+      .then(readUntilApplied)
       .finally(() => {
         setBusy(false);
         setFinished((count) => count + 1);
