@@ -19,8 +19,9 @@ export type TalkBackend = {
   connect: (deviceId: string | null, handlers: TalkHandlers) => () => void;
   // Presenter commands: server functions that refuse a wrong code (SPEC S2, S4).
   checkPresenterCode: (code: string) => Promise<boolean>;
-  setPhase: (code: string, phase: Phase) => Promise<void>;
-  closePhase: (code: string) => Promise<void>;
+  // `from` is the phase the presenter sees: the server refuses the command if it has changed.
+  setPhase: (code: string, from: Phase, to: Phase) => Promise<void>;
+  closePhase: (code: string, from: Phase) => Promise<void>;
   resetTalk: (code: string) => Promise<void>;
 };
 
@@ -83,11 +84,11 @@ export function createSupabaseTalkBackend(client: SupabaseClient): TalkBackend {
     },
     // Anything but a literal true is a wrong code: the server answers a boolean.
     checkPresenterCode: async (code) => (await call('presenter_check', { code })) === true,
-    setPhase: async (code, phase) => {
-      await call('presenter_set_phase', { code, next_phase: phase });
+    setPhase: async (code, from, to) => {
+      await call('presenter_set_phase', { code, from_phase: from, next_phase: to });
     },
-    closePhase: async (code) => {
-      await call('presenter_close_phase', { code });
+    closePhase: async (code, from) => {
+      await call('presenter_close_phase', { code, from_phase: from });
     },
     resetTalk: async (code) => {
       await call('presenter_reset', { code });

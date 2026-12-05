@@ -221,13 +221,13 @@ describe('presenter commands', () => {
   it('sends every command with the code to its server function', async () => {
     const { fake, backend } = backendWith({ data: null, error: null });
 
-    await backend.setPhase('code-1', 'candidates');
-    await backend.closePhase('code-1');
+    await backend.setPhase('code-1', 'survey', 'candidates');
+    await backend.closePhase('code-1', 'candidates');
     await backend.resetTalk('code-1');
 
     expect(fake.client.rpc.mock.calls).toEqual([
-      ['presenter_set_phase', { code: 'code-1', next_phase: 'candidates' }],
-      ['presenter_close_phase', { code: 'code-1' }],
+      ['presenter_set_phase', { code: 'code-1', from_phase: 'survey', next_phase: 'candidates' }],
+      ['presenter_close_phase', { code: 'code-1', from_phase: 'candidates' }],
       ['presenter_reset', { code: 'code-1' }],
     ]);
   });
@@ -236,7 +236,7 @@ describe('presenter commands', () => {
     const error = { code: '28P01', message: 'invalid presenter code' };
     const { backend } = backendWith({ data: null, error });
 
-    await expect(backend.setPhase('wrong', 'survey')).rejects.toBe(error);
+    await expect(backend.setPhase('wrong', 'waiting', 'survey')).rejects.toBe(error);
     await expect(backend.checkPresenterCode('wrong')).rejects.toBe(error);
   });
 });

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Image, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { renderSVG } from 'uqr';
 
@@ -9,7 +9,7 @@ import brand from '../theme/brand.json';
 import { useTalk } from '../use-talk';
 import { ConnectingScreen } from './connecting-screen';
 
-// Retry delay for a check or a read that failed for the network.
+// Retry delay for a code check that failed for the network.
 const retryMs = 3000;
 
 type Props = {
@@ -65,51 +65,26 @@ function PresenterConsole({ backend, code, publicUrl }: Omit<Props, 'onInvalidCo
   const { phase, closed, connectedDevices, refresh } = useTalk(backend, null);
   const [askingReset, setAskingReset] = useState(false);
   const [failed, setFailed] = useState(false);
-  // One command at a time: two requests in flight could reach the server in either order. The ref
-  // locks at once, even before React renders the disabled buttons; the state drives the rendering.
-  const running = useRef(false);
+  // One command at a time. Safety comes from the server, which refuses a command sent from a
+  // stale phase; this only keeps the screen readable while a command is in flight.
   const [busy, setBusy] = useState(false);
-  // Counts finished commands: it changes every time, even when busy flips within one React batch.
-  const [finished, setFinished] = useState(0);
-  const mounted = useRef(true);
-  useEffect(
-    () => () => {
-      mounted.current = false;
-    },
-    [],
-  );
-  // Unlock only once a render with the new phase is on screen, so no command starts from a stale one.
-  useEffect(() => {
-    running.current = false;
-  }, [finished]);
 
   if (phase === null) return <ConnectingScreen />;
 
   const index = phases.indexOf(phase);
   const run = (command: (code: string) => Promise<void>) => {
-    if (running.current) return;
-    running.current = true;
     setBusy(true);
     setAskingReset(false);
     setFailed(false);
     command(code)
-      // A lost reply does not mean the server did nothing: mark the failure, then read either way.
+      // Refused, or the reply was lost (the server may still have applied it).
       .catch(() => setFailed(true))
-      // Realtime may bring the new phase after the reply: read it now, and again until it comes,
-      // so the next command never starts from a stale phase.
-      .then(readUntilApplied)
-      .finally(() => {
-        setBusy(false);
-        setFinished((count) => count + 1);
-      });
+      // Show the phase the server has before the next command: realtime may come later or never.
+      .then(() => refresh().catch(() => undefined))
+      .finally(() => setBusy(false));
   };
-  const readUntilApplied = (): Promise<void> =>
-    mounted.current
-      ? refresh().catch(() =>
-          new Promise((resolve) => setTimeout(resolve, retryMs)).then(readUntilApplied),
-        )
-      : Promise.resolve();
-  const goTo = (target: Phase | undefined) => target && run((c) => backend.setPhase(c, target));
+  const goTo = (target: Phase | undefined) =>
+    target && run((c) => backend.setPhase(c, phase, target));
   const canClose = !closed && (phase === 'survey' || phase === 'candidates');
 
   return (
@@ -173,7 +148,7 @@ function PresenterConsole({ backend, code, publicUrl }: Omit<Props, 'onInvalidCo
           <Command
             label={copy.presenter.close}
             disabled={busy || !canClose}
-            onPress={() => run(backend.closePhase)}
+            onPress={() => run((c) => backend.closePhase(c, phase))}
           />
           <Command
             label={copy.presenter.reset}

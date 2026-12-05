@@ -201,7 +201,7 @@ describe('PresenterScreen', () => {
       expect(button(copy.presenter.close)).toBeDisabled();
       await press(copy.presenter.next);
 
-      expect(backend.setPhase).toHaveBeenCalledWith('code-1', 'survey');
+      expect(backend.setPhase).toHaveBeenCalledWith('code-1', 'waiting', 'survey');
     });
   });
 
@@ -216,9 +216,10 @@ describe('PresenterScreen', () => {
       await press(copy.presenter.previous);
       await press(copy.presenter.next);
 
+      // Each command says which phase it starts from, so the server can refuse a stale one.
       expect(backend.setPhase.mock.calls).toEqual([
-        ['code-1', 'waiting'],
-        ['code-1', 'candidates'],
+        ['code-1', 'survey', 'waiting'],
+        ['code-1', 'survey', 'candidates'],
       ]);
     });
 
@@ -230,7 +231,7 @@ describe('PresenterScreen', () => {
       });
 
       await press(copy.presenter.close);
-      expect(backend.closePhase).toHaveBeenCalledWith('code-1');
+      expect(backend.closePhase).toHaveBeenCalledWith('code-1', 'candidates');
 
       await act(async () => live().onPhaseRow({ phase: 'candidates', revision: 3, closed: true }));
       expect(screen.getByText(copy.presenter.closed)).toBeOnTheScreen();
@@ -271,95 +272,45 @@ describe('PresenterScreen', () => {
     });
   });
 
-  it('runs one command at a time, so a slow request cannot land after a newer one', async () => {
+  it('disables the commands while one is in flight', async () => {
     const { backend } = await presenter({ phase: 'survey', revision: 1, closed: false });
     let finish: () => void = () => undefined;
     backend.setPhase.mockReturnValueOnce(new Promise<void>((resolve) => (finish = resolve)));
 
-    // Both presses land before React renders the disabled buttons: call the two handlers at once.
-    const next = button(copy.presenter.next).props.onClick;
-    const close = button(copy.presenter.close).props.onClick;
-    await act(async () => {
-      next({});
-      close({});
-    });
-    expect(backend.setPhase).toHaveBeenCalledTimes(1);
-    expect(backend.closePhase).not.toHaveBeenCalled();
+    await press(copy.presenter.next);
     expect(button(copy.presenter.previous)).toBeDisabled();
+    expect(button(copy.presenter.close)).toBeDisabled();
     expect(button(copy.presenter.reset)).toBeDisabled();
 
     await act(async () => finish());
     expect(button(copy.presenter.previous)).toBeEnabled();
   });
 
-  it('waits for the new phase before taking the next command, so none starts from a stale phase', async () => {
+  it('shows the phase the server has before taking the next command', async () => {
     const { backend } = await presenter({ phase: 'survey', revision: 1, closed: false });
     let deliver: (row: unknown) => void = () => undefined;
     backend.fetchPhaseRow.mockReturnValueOnce(new Promise((resolve) => (deliver = resolve)));
 
     // The command succeeds, but neither realtime nor the re-read has brought the new phase yet.
     await press(copy.presenter.next);
-    await press(copy.presenter.previous);
-    expect(backend.setPhase.mock.calls).toEqual([['code-1', 'candidates']]);
     expect(button(copy.presenter.previous)).toBeDisabled();
 
     await act(async () => deliver({ phase: 'candidates', revision: 2, closed: false }));
     await press(copy.presenter.previous);
 
     expect(backend.setPhase.mock.calls).toEqual([
-      ['code-1', 'candidates'],
-      ['code-1', 'survey'],
+      ['code-1', 'survey', 'candidates'],
+      ['code-1', 'candidates', 'survey'],
     ]);
   });
 
-  it('keeps the commands locked and reads again when the read after a command fails', async () => {
-    jest.useFakeTimers();
-    try {
-      const { backend } = await presenter({ phase: 'survey', revision: 1, closed: false });
-      backend.fetchPhaseRow
-        .mockRejectedValueOnce(new Error('offline'))
-        .mockResolvedValueOnce({ phase: 'candidates', revision: 2, closed: false });
+  it('unlocks when that read fails: the server refuses a command from a stale phase', async () => {
+    const { backend } = await presenter({ phase: 'survey', revision: 1, closed: false });
+    backend.fetchPhaseRow.mockRejectedValueOnce(new Error('offline'));
 
-      await press(copy.presenter.next);
-      await press(copy.presenter.previous);
-      expect(backend.setPhase.mock.calls).toEqual([['code-1', 'candidates']]);
+    await press(copy.presenter.next);
 
-      await act(async () => jest.advanceTimersByTime(3000));
-      await press(copy.presenter.previous);
-
-      expect(backend.setPhase.mock.calls).toEqual([
-        ['code-1', 'candidates'],
-        ['code-1', 'survey'],
-      ]);
-    } finally {
-      jest.useRealTimers();
-    }
-  });
-
-  it('stops reading again once the screen is gone', async () => {
-    jest.useFakeTimers();
-    try {
-      const { backend } = fakeTalkBackend([{ phase: 'survey', revision: 1, closed: false }]);
-      const { unmount } = await render(
-        <PresenterScreen
-          backend={backend}
-          code="code-1"
-          publicUrl={publicUrl}
-          onInvalidCode={onInvalidCode}
-        />,
-      );
-      await act(async () => {});
-      backend.fetchPhaseRow.mockRejectedValue(new Error('offline'));
-      await press(copy.presenter.next);
-      const reads = backend.fetchPhaseRow.mock.calls.length;
-
-      await act(async () => unmount());
-      await act(async () => jest.advanceTimersByTime(30000));
-
-      expect(backend.fetchPhaseRow).toHaveBeenCalledTimes(reads);
-    } finally {
-      jest.useRealTimers();
-    }
+    expect(button(copy.presenter.previous)).toBeEnabled();
   });
 
   it('keeps the error region mounted, so screen readers announce the message when it appears', async () => {
@@ -388,8 +339,8 @@ describe('PresenterScreen', () => {
     await press(copy.presenter.previous);
 
     expect(backend.setPhase.mock.calls).toEqual([
-      ['code-1', 'candidates'],
-      ['code-1', 'survey'],
+      ['code-1', 'survey', 'candidates'],
+      ['code-1', 'candidates', 'survey'],
     ]);
   });
 
