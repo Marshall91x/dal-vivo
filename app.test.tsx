@@ -3,7 +3,8 @@ import { act, render, screen } from '@testing-library/react-native';
 import App from './App';
 import { copy } from './src/copy';
 
-const mockCheckPresenterCode = jest.fn((_code: string) => new Promise<boolean>(() => undefined));
+const pending = (_code: string) => new Promise<boolean>(() => undefined);
+const mockCheckPresenterCode = jest.fn(pending);
 
 jest.mock('./src/talk-backend', () => ({
   getTalkBackend: () => ({
@@ -42,7 +43,7 @@ beforeEach(() => {
   page.location.hash = '';
   stored.clear();
   listeners.clear();
-  mockCheckPresenterCode.mockClear();
+  mockCheckPresenterCode.mockReset().mockImplementation(pending);
 });
 afterEach(() => {
   for (const key of Object.keys(page)) delete (globalThis as Record<string, unknown>)[key];

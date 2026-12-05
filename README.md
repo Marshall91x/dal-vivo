@@ -43,6 +43,10 @@ log, e l'app lo toglie subito dalla barra degli indirizzi. Poi l'app lo invia so
 `presenter_*` di Supabase, che rifiutano ogni comando senza il codice giusto. Non è nel repo né
 nel bundle: sul database c'è solo il suo SHA-256.
 
+Sul proiettore apri il link in un profilo del browser dedicato (o in una finestra privata): l'app
+pulisce la barra degli indirizzi, ma la cronologia del browser e i suggerimenti possono ricordare
+l'indirizzo completo.
+
 Per impostarlo o cambiarlo:
 
 ```bash

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
 import { newerSnapshot, parsePhaseRow, type Phase, type PhaseSnapshot } from './phase';
@@ -9,12 +9,16 @@ export type TalkState = {
   phase: Phase | null;
   closed: boolean;
   connectedDevices: number;
+  // Reads the phase now; resolves once it is applied (the presenter waits for it after a command).
+  refresh: () => Promise<void>;
 };
 
 // deviceId null: the big screen, which follows the talk without counting itself (SPEC S11).
 export function useTalk(backend: TalkBackend, deviceId: string | null): TalkState {
   const [snapshot, setSnapshot] = useState<PhaseSnapshot | null>(null);
   const [connectedDevices, setConnectedDevices] = useState(0);
+  const read = useRef<() => Promise<void>>(() => Promise.resolve());
+  const refresh = useCallback(() => read.current(), []);
 
   useEffect(() => {
     let active = true;
@@ -22,8 +26,9 @@ export function useTalk(backend: TalkBackend, deviceId: string | null): TalkStat
       const incoming = parsePhaseRow(row);
       if (active && incoming) setSnapshot((current) => newerSnapshot(current, incoming));
     };
+    read.current = () => backend.fetchPhaseRow().then(apply);
     // A failed read is retried by the next rejoin or the next return to the page.
-    const reread = () => void backend.fetchPhaseRow().then(apply, () => undefined);
+    const reread = () => void read.current().catch(() => undefined);
 
     // The channel rejoins by itself after a network loss and then calls onSubscribed.
     const disconnect = backend.connect(deviceId, {
@@ -49,5 +54,6 @@ export function useTalk(backend: TalkBackend, deviceId: string | null): TalkStat
     phase: snapshot?.phase ?? null,
     closed: snapshot?.closed ?? false,
     connectedDevices,
+    refresh,
   };
 }

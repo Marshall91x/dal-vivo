@@ -3,6 +3,7 @@ import { renderSVG } from 'uqr';
 
 import { copy } from '../copy';
 import { fakeTalkBackend } from '../testing/fake-talk-backend';
+import brand from '../theme/brand.json';
 import { PresenterScreen } from './presenter-screen';
 
 jest.mock('uqr', () => ({ renderSVG: jest.fn(jest.requireActual('uqr').renderSVG) }));
@@ -27,6 +28,11 @@ async function presenter(row: unknown) {
 }
 
 const button = (name: string) => screen.getByRole('button', { name });
+// Presses and lets the command, the re-read and the unlock finish, as between two real clicks.
+const press = async (name: string) => {
+  await act(async () => fireEvent.press(button(name)));
+  await act(async () => {});
+};
 
 describe('PresenterScreen', () => {
   it('shows only a connecting indicator while the server checks the code', async () => {
@@ -150,7 +156,11 @@ describe('PresenterScreen', () => {
       await presenter({ phase: 'waiting', revision: 0, closed: false });
 
       const qr = screen.getByLabelText(copy.presenter.scanHint);
-      expect(renderSVG).toHaveBeenCalledWith(publicUrl, expect.anything());
+      expect(renderSVG).toHaveBeenCalledWith(publicUrl, {
+        border: 4,
+        whiteColor: brand.colors.text,
+        blackColor: brand.colors.background,
+      });
       // react-native-web encodes utf8 SVG data URIs itself: encoding them here breaks the image.
       expect(qr.props.source).toEqual({
         uri: `data:image/svg+xml;utf8,${jest.mocked(renderSVG).mock.results[0].value}`,
@@ -175,7 +185,7 @@ describe('PresenterScreen', () => {
 
       expect(button(copy.presenter.previous)).toBeDisabled();
       expect(button(copy.presenter.close)).toBeDisabled();
-      await act(async () => fireEvent.press(button(copy.presenter.next)));
+      await press(copy.presenter.next);
 
       expect(backend.setPhase).toHaveBeenCalledWith('code-1', 'survey');
     });
@@ -187,8 +197,8 @@ describe('PresenterScreen', () => {
 
       expect(screen.getByRole('header', { name: copy.phaseTitles.survey })).toBeOnTheScreen();
       expect(screen.queryByLabelText(copy.presenter.scanHint)).toBeNull();
-      await act(async () => fireEvent.press(button(copy.presenter.previous)));
-      await act(async () => fireEvent.press(button(copy.presenter.next)));
+      await press(copy.presenter.previous);
+      await press(copy.presenter.next);
 
       expect(backend.setPhase.mock.calls).toEqual([
         ['code-1', 'waiting'],
@@ -203,7 +213,7 @@ describe('PresenterScreen', () => {
         closed: false,
       });
 
-      await act(async () => fireEvent.press(button(copy.presenter.close)));
+      await press(copy.presenter.close);
       expect(backend.closePhase).toHaveBeenCalledWith('code-1');
 
       await act(async () => live().onPhaseRow({ phase: 'candidates', revision: 3, closed: true }));
@@ -224,11 +234,11 @@ describe('PresenterScreen', () => {
     it('asks for confirmation before resetting', async () => {
       const { backend } = await presenter({ phase: 'reveal', revision: 4, closed: false });
 
-      await act(async () => fireEvent.press(button(copy.presenter.reset)));
+      await press(copy.presenter.reset);
 
       expect(screen.getByText(copy.presenter.resetQuestion)).toBeOnTheScreen();
       expect(backend.resetTalk).not.toHaveBeenCalled();
-      await act(async () => fireEvent.press(button(copy.presenter.resetConfirm)));
+      await press(copy.presenter.resetConfirm);
       expect(backend.resetTalk).toHaveBeenCalledWith('code-1');
       expect(screen.queryByText(copy.presenter.resetQuestion)).toBeNull();
     });
@@ -236,8 +246,8 @@ describe('PresenterScreen', () => {
     it('can be cancelled', async () => {
       const { backend } = await presenter({ phase: 'reveal', revision: 4, closed: false });
 
-      await act(async () => fireEvent.press(button(copy.presenter.reset)));
-      await act(async () => fireEvent.press(button(copy.presenter.resetCancel)));
+      await press(copy.presenter.reset);
+      await press(copy.presenter.resetCancel);
 
       expect(backend.resetTalk).not.toHaveBeenCalled();
       expect(button(copy.presenter.reset)).toBeOnTheScreen();
@@ -249,10 +259,12 @@ describe('PresenterScreen', () => {
     let finish: () => void = () => undefined;
     backend.setPhase.mockReturnValueOnce(new Promise<void>((resolve) => (finish = resolve)));
 
-    // Both presses land before React renders the disabled buttons.
+    // Both presses land before React renders the disabled buttons: call the two handlers at once.
+    const next = button(copy.presenter.next).props.onClick;
+    const close = button(copy.presenter.close).props.onClick;
     await act(async () => {
-      fireEvent.press(button(copy.presenter.next));
-      fireEvent.press(button(copy.presenter.close));
+      next({});
+      close({});
     });
     expect(backend.setPhase).toHaveBeenCalledTimes(1);
     expect(backend.closePhase).not.toHaveBeenCalled();
@@ -263,13 +275,33 @@ describe('PresenterScreen', () => {
     expect(button(copy.presenter.previous)).toBeEnabled();
   });
 
+  it('waits for the new phase before taking the next command, so none starts from a stale phase', async () => {
+    const { backend } = await presenter({ phase: 'survey', revision: 1, closed: false });
+    let deliver: (row: unknown) => void = () => undefined;
+    backend.fetchPhaseRow.mockReturnValueOnce(new Promise((resolve) => (deliver = resolve)));
+
+    // The command succeeds, but neither realtime nor the re-read has brought the new phase yet.
+    await press(copy.presenter.next);
+    await press(copy.presenter.previous);
+    expect(backend.setPhase.mock.calls).toEqual([['code-1', 'candidates']]);
+    expect(button(copy.presenter.previous)).toBeDisabled();
+
+    await act(async () => deliver({ phase: 'candidates', revision: 2, closed: false }));
+    await press(copy.presenter.previous);
+
+    expect(backend.setPhase.mock.calls).toEqual([
+      ['code-1', 'candidates'],
+      ['code-1', 'survey'],
+    ]);
+  });
+
   it('keeps the error region mounted, so screen readers announce the message when it appears', async () => {
     const { backend } = await presenter({ phase: 'survey', revision: 1, closed: false });
     const region = screen.getByTestId('command-status');
     expect(region).toHaveProp('accessibilityLiveRegion', 'polite');
     backend.setPhase.mockRejectedValueOnce(new Error('offline'));
 
-    await act(async () => fireEvent.press(button(copy.presenter.next)));
+    await press(copy.presenter.next);
 
     expect(screen.getByTestId('command-status')).toHaveTextContent(copy.presenter.commandFailed);
   });
@@ -278,10 +310,10 @@ describe('PresenterScreen', () => {
     const { backend } = await presenter({ phase: 'survey', revision: 1, closed: false });
     backend.setPhase.mockRejectedValueOnce(new Error('invalid presenter code'));
 
-    await act(async () => fireEvent.press(button(copy.presenter.next)));
+    await press(copy.presenter.next);
     expect(screen.getByText(copy.presenter.commandFailed)).toBeOnTheScreen();
 
-    await act(async () => fireEvent.press(button(copy.presenter.next)));
+    await press(copy.presenter.next);
     expect(screen.queryByText(copy.presenter.commandFailed)).toBeNull();
   });
 });

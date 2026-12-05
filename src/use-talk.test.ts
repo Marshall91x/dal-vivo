@@ -122,6 +122,18 @@ describe('useTalk', () => {
     expect(backend.connect).toHaveBeenCalledWith(null, expect.anything());
   });
 
+  it('refreshes on demand and resolves once the new phase is applied', async () => {
+    const { backend } = fakeTalkBackend([
+      { phase: 'waiting', revision: 0, closed: false },
+      { phase: 'survey', revision: 1, closed: false },
+    ]);
+    const { result } = await render(backend);
+
+    await act(async () => result.current.refresh());
+
+    expect(result.current.phase).toBe('survey');
+  });
+
   it('exposes the number of connected devices', async () => {
     const { backend, live } = fakeTalkBackend();
     const { result } = await render(backend);

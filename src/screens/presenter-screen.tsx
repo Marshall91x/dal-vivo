@@ -61,13 +61,19 @@ export function PresenterScreen({ backend, code, publicUrl, onInvalidCode }: Pro
 
 function PresenterConsole({ backend, code, publicUrl }: Omit<Props, 'onInvalidCode'>) {
   // null: the big screen follows the talk without counting itself (SPEC S11).
-  const { phase, closed, connectedDevices } = useTalk(backend, null);
+  const { phase, closed, connectedDevices, refresh } = useTalk(backend, null);
   const [askingReset, setAskingReset] = useState(false);
   const [failed, setFailed] = useState(false);
   // One command at a time: two requests in flight could reach the server in either order. The ref
   // locks at once, even before React renders the disabled buttons; the state drives the rendering.
   const running = useRef(false);
   const [busy, setBusy] = useState(false);
+  // Counts finished commands: it changes every time, even when busy flips within one React batch.
+  const [finished, setFinished] = useState(0);
+  // Unlock only once a render with the new phase is on screen, so no command starts from a stale one.
+  useEffect(() => {
+    running.current = false;
+  }, [finished]);
 
   if (phase === null) return <ConnectingScreen />;
 
@@ -79,10 +85,15 @@ function PresenterConsole({ backend, code, publicUrl }: Omit<Props, 'onInvalidCo
     setAskingReset(false);
     setFailed(false);
     command(code)
-      .catch(() => setFailed(true))
+      // Realtime may bring the new phase after the reply: read it now, so the next command starts
+      // from it. A failed read leaves it to realtime.
+      .then(
+        () => refresh().catch(() => undefined),
+        () => setFailed(true),
+      )
       .finally(() => {
-        running.current = false;
         setBusy(false);
+        setFinished((count) => count + 1);
       });
   };
   const goTo = (target: Phase | undefined) => target && run((c) => backend.setPhase(c, target));
