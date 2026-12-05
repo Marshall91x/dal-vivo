@@ -14,7 +14,8 @@ jest.mock('./config', () => ({
   loadConfig: () => ({ supabaseUrl: 'https://x.supabase.co', supabaseKey: 'sb_publishable_x' }),
 }));
 
-type Listener = (payload: { new?: unknown }) => void;
+type Payload = Record<string, unknown>;
+type Listener = (payload: Payload) => void;
 
 // Hand-written stand-in for the few supabase-js calls the adapter makes.
 type Result = { data: unknown; error: unknown };
@@ -30,8 +31,8 @@ function fakeClient(read: Result, rpcResult: Result = { data: null, error: null 
     track: jest.Mock;
   };
   const channel: FakeChannel = {
-    on: jest.fn((type: string, filter: { event: string }, listener: Listener): FakeChannel => {
-      listeners.set(`${type}:${filter.event}`, listener);
+    on: jest.fn((type: string, filter: { event?: string }, listener: Listener): FakeChannel => {
+      listeners.set(`${type}:${filter.event ?? ''}`, listener);
       return channel;
     }),
     subscribe: jest.fn((callback: (status: string) => void): FakeChannel => {
@@ -58,7 +59,7 @@ function fakeClient(read: Result, rpcResult: Result = { data: null, error: null 
     channel,
     query,
     status: (s: string) => onStatus(s),
-    emit: (key: string, payload: { new?: unknown } = {}) => listeners.get(key)?.(payload),
+    emit: (key: string, payload: Payload = {}) => listeners.get(key)?.(payload),
     setPresence: (state: Record<string, unknown[]>) => (presence = state),
   };
 }
@@ -130,6 +131,19 @@ describe('createSupabaseTalkBackend', () => {
 
     expect(talkHandlers.onSubscribed).toHaveBeenCalledTimes(2);
     expect(fake.channel.track).toHaveBeenCalledTimes(2);
+  });
+
+  it('re-reads once the database feed is ready, which on a cold start comes after the join', async () => {
+    const fake = fakeClient({ data: null, error: null });
+    const { talkHandlers } = await connected(fake);
+
+    fake.status('SUBSCRIBED');
+    fake.emit('system:', { extension: 'postgres_changes', status: 'ok' });
+    fake.emit('system:', { extension: 'postgres_changes', status: 'error' });
+    fake.emit('system:', { extension: 'broadcast', status: 'ok' });
+
+    // A change made between the join and the feed being ready is never delivered: re-read then.
+    expect(talkHandlers.onSubscribed).toHaveBeenCalledTimes(2);
   });
 
   it('counts one device per presence key', async () => {

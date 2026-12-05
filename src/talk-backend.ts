@@ -6,7 +6,8 @@ import type { Phase } from './phase';
 
 export type TalkHandlers = {
   onPhaseRow: (row: unknown) => void;
-  // Fires on the first join and again after every rejoin, e.g. when the network comes back.
+  // Fires on the first join, after every rejoin (e.g. when the network comes back) and when the
+  // database feed is ready: the moments to re-read the phase.
   onSubscribed: () => void;
   onConnectedDevicesChange: (count: number) => void;
 };
@@ -57,6 +58,13 @@ export function createSupabaseTalkBackend(client: SupabaseClient): TalkBackend {
             { event: 'UPDATE', schema: 'public', table: 'talk_phase' },
             (change) => handlers.onPhaseRow(change.new),
           )
+          // On a cold start the database feed is ready after the join: a change in between is never
+          // delivered, so re-read when the server confirms it.
+          .on('system', {}, (message: { extension?: string; status?: string }) => {
+            if (message.extension === 'postgres_changes' && message.status === 'ok') {
+              handlers.onSubscribed();
+            }
+          })
           // shortcut: anyone with the publishable key can join and inflate the count; accepted as
           // cosmetic, it decides nothing (DV-03).
           .on('presence', { event: 'sync' }, () =>
