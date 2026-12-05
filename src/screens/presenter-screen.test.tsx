@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { Dimensions } from 'react-native';
 import { renderSVG } from 'uqr';
 
 import { copy } from '../copy';
@@ -169,6 +170,19 @@ describe('PresenterScreen', () => {
       expect(screen.getByText(copy.phaseTitles.waiting)).toBeOnTheScreen();
     });
 
+    it('makes the QR huge: 55% of the shorter side of the screen', async () => {
+      jest
+        .spyOn(Dimensions, 'get')
+        .mockReturnValue({ width: 1920, height: 1080, scale: 1, fontScale: 1 });
+      await presenter({ phase: 'waiting', revision: 0, closed: false });
+
+      expect(screen.getByLabelText(copy.presenter.scanHint)).toHaveStyle({
+        width: 594,
+        height: 594,
+      });
+      jest.restoreAllMocks();
+    });
+
     it('counts the connected people and promises anonymous data', async () => {
       const { live } = await presenter({ phase: 'waiting', revision: 0, closed: false });
 
@@ -197,7 +211,8 @@ describe('PresenterScreen', () => {
 
       expect(screen.getByRole('header', { name: copy.phaseTitles.survey })).toBeOnTheScreen();
       expect(screen.queryByLabelText(copy.presenter.scanHint)).toBeNull();
-      expect(screen.getByText(copy.presenter.connectedDevices(0))).toBeOnTheScreen();
+      // S11: the count belongs to the waiting screen, away from DV-04's vote count.
+      expect(screen.queryByText(copy.presenter.connectedDevices(0))).toBeNull();
       await press(copy.presenter.previous);
       await press(copy.presenter.next);
 
@@ -237,7 +252,8 @@ describe('PresenterScreen', () => {
 
       await press(copy.presenter.reset);
 
-      expect(screen.getByText(copy.presenter.resetQuestion)).toBeOnTheScreen();
+      // An alert, so a screen reader announces the question that replaced the button.
+      expect(screen.getByRole('alert')).toHaveTextContent(copy.presenter.resetQuestion);
       expect(backend.resetTalk).not.toHaveBeenCalled();
       await press(copy.presenter.resetConfirm);
       expect(backend.resetTalk).toHaveBeenCalledWith('code-1');

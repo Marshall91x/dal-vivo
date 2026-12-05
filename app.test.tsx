@@ -79,6 +79,8 @@ describe('App', () => {
     await render(<App />);
     await act(async () => {});
     expect(screen.getByRole('header', { name: copy.presenter.invalidLink })).toBeOnTheScreen();
+    // Forgotten, so a reload of this tab shows the public page again.
+    expect(stored.size).toBe(0);
 
     await pasteLink('#presenter=code-1');
 

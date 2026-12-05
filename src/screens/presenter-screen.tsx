@@ -132,6 +132,11 @@ function PresenterConsole({ backend, code, publicUrl }: Omit<Props, 'onInvalidCo
           <Text className="text-center text-3xl font-bold text-accent-alt">
             {new URL(publicUrl).host}
           </Text>
+          {/* Only here (S11): from DV-04 the voting phases show the vote count instead. */}
+          <Text className="text-2xl text-text">
+            {copy.presenter.connectedDevices(connectedDevices)}
+          </Text>
+          <Text className="text-center text-xl text-muted">{copy.waiting.privacy}</Text>
         </>
       ) : (
         <Text accessibilityRole="header" className="text-center text-6xl font-extrabold text-text">
@@ -141,16 +146,13 @@ function PresenterConsole({ backend, code, publicUrl }: Omit<Props, 'onInvalidCo
       {closed && (
         <Text className="text-2xl font-bold text-accent-alt">{copy.presenter.closed}</Text>
       )}
-      <Text className="text-2xl text-text">
-        {copy.presenter.connectedDevices(connectedDevices)}
-      </Text>
-      {phase === 'waiting' && (
-        <Text className="text-center text-xl text-muted">{copy.waiting.privacy}</Text>
-      )}
 
       {askingReset ? (
         <View className="items-center gap-4">
-          <Text className="text-center text-xl text-text">{copy.presenter.resetQuestion}</Text>
+          {/* An alert: it replaces the focused button, so screen readers must announce it. */}
+          <Text accessibilityRole="alert" className="text-center text-xl text-text">
+            {copy.presenter.resetQuestion}
+          </Text>
           <View className="flex-row flex-wrap justify-center gap-3">
             <Command label={copy.presenter.resetConfirm} onPress={() => run(backend.resetTalk)} />
             <Command label={copy.presenter.resetCancel} onPress={() => setAskingReset(false)} />
