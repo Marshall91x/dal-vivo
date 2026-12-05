@@ -2,10 +2,12 @@ import { createClient, type RealtimeChannel, type SupabaseClient } from '@supaba
 
 import { loadConfig } from './config';
 import { toHex } from './device-id';
+import type { Phase } from './phase';
 
 export type TalkHandlers = {
   onPhaseRow: (row: unknown) => void;
-  // Fires on the first join and again after every rejoin, e.g. when the network comes back.
+  // Fires on the first join, after every rejoin (e.g. when the network comes back) and when the
+  // database feed is ready: the moments to re-read the phase.
   onSubscribed: () => void;
   onConnectedDevicesChange: (count: number) => void;
 };
@@ -13,15 +15,27 @@ export type TalkHandlers = {
 // The narrow seam between the screens and Supabase, so the sync logic is testable without network.
 export type TalkBackend = {
   fetchPhaseRow: () => Promise<unknown>;
-  connect: (deviceId: string, handlers: TalkHandlers) => () => void;
+  // A null device id watches without being counted: the big screen is not a person (SPEC S11).
+  connect: (deviceId: string | null, handlers: TalkHandlers) => () => void;
+  // Presenter commands: server functions that refuse a wrong code (SPEC S2, S4).
+  checkPresenterCode: (code: string) => Promise<boolean>;
+  // `from` is the phase the presenter sees: the server refuses the command if it has changed.
+  setPhase: (code: string, from: Phase, to: Phase) => Promise<void>;
+  closePhase: (code: string, from: Phase) => Promise<void>;
+  resetTalk: (code: string) => Promise<void>;
 };
 
 export function createSupabaseTalkBackend(client: SupabaseClient): TalkBackend {
+  const call = async (fn: string, args: Record<string, string>): Promise<unknown> => {
+    const { data, error } = await client.rpc(fn, args);
+    if (error) throw error;
+    return data;
+  };
   return {
     async fetchPhaseRow() {
       const { data, error } = await client
         .from('talk_phase')
-        .select('phase, revision')
+        .select('phase, revision, closed')
         .eq('id', 1)
         .single();
       if (error) throw error;
@@ -30,10 +44,14 @@ export function createSupabaseTalkBackend(client: SupabaseClient): TalkBackend {
     connect(deviceId, handlers) {
       let channel: RealtimeChannel | undefined;
       let closed = false;
-      void presenceKeyFor(deviceId).then((key) => {
+      const presenceKey = deviceId === null ? Promise.resolve(null) : presenceKeyFor(deviceId);
+      void presenceKey.then((key) => {
         if (closed) return;
         // Keyed per device so several tabs on one phone count once (SPEC S11).
-        const joined = client.channel('talk', { config: { presence: { key } } });
+        const joined = client.channel(
+          'talk',
+          key === null ? undefined : { config: { presence: { key } } },
+        );
         channel = joined;
         joined
           .on(
@@ -41,19 +59,39 @@ export function createSupabaseTalkBackend(client: SupabaseClient): TalkBackend {
             { event: 'UPDATE', schema: 'public', table: 'talk_phase' },
             (change) => handlers.onPhaseRow(change.new),
           )
+          // On a cold start the database feed is ready after the join: a change in between is never
+          // delivered, so re-read when the server confirms it.
+          .on('system', {}, (message: unknown) => {
+            if (typeof message !== 'object' || message === null) return;
+            const { extension, status } = message as Record<string, unknown>;
+            if (extension === 'postgres_changes' && status === 'ok') handlers.onSubscribed();
+          })
+          // shortcut: anyone with the publishable key can join and inflate the count; accepted as
+          // cosmetic, it decides nothing (DV-03).
           .on('presence', { event: 'sync' }, () =>
             handlers.onConnectedDevicesChange(Object.keys(joined.presenceState()).length),
           )
           .subscribe((status) => {
             if (status !== 'SUBSCRIBED') return;
             handlers.onSubscribed();
-            void joined.track({});
+            if (key !== null) void joined.track({});
           });
       });
       return () => {
         closed = true;
         if (channel) void client.removeChannel(channel);
       };
+    },
+    // Anything but a literal true is a wrong code: the server answers a boolean.
+    checkPresenterCode: async (code) => (await call('presenter_check', { code })) === true,
+    setPhase: async (code, from, to) => {
+      await call('presenter_set_phase', { code, from_phase: from, next_phase: to });
+    },
+    closePhase: async (code, from) => {
+      await call('presenter_close_phase', { code, from_phase: from });
+    },
+    resetTalk: async (code) => {
+      await call('presenter_reset', { code });
     },
   };
 }
