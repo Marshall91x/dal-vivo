@@ -10,6 +10,7 @@ export const copy = {
   connecting: 'Collegamento in corso',
   // Phase titles; each phase gets its full screen in DV-04, DV-05 and DV-06.
   phaseTitles: {
+    waiting: 'Attesa',
     survey: 'Sondaggio',
     candidates: 'Chi assumereste?',
     reveal: 'Rivelazione',

@@ -38,14 +38,16 @@ la variabile `SUPABASE_URL` e il secret `SUPABASE_KEY` (la chiave publishable).
 ## Vista presentatore
 
 Lo schermo grande si apre con il link segreto `https://dalvivo.vercel.app/#presenter=<codice>`
-(SPEC S2). Il codice sta dopo `#`, quindi non arriva mai al server, e l'app lo toglie subito
-dalla barra degli indirizzi. Non è nel repo né nel bundle: sul database c'è solo il suo SHA-256,
-e le funzioni `presenter_*` rifiutano ogni comando senza il codice giusto.
+(SPEC S2). Il codice sta dopo `#`: il browser non lo manda a Vercel, quindi non finisce nei suoi
+log, e l'app lo toglie subito dalla barra degli indirizzi. Poi l'app lo invia solo alle funzioni
+`presenter_*` di Supabase, che rifiutano ogni comando senza il codice giusto. Non è nel repo né
+nel bundle: sul database c'è solo il suo SHA-256.
 
-Per impostarlo o cambiarlo (conserva il codice in un posto privato):
+Per impostarlo o cambiarlo:
 
 ```bash
 code=$(openssl rand 32 | base64 | tr '+/' '-_' | tr -d '=')
+echo "$code"   # copialo subito in un posto privato: sul database resta solo l'hash
 hash=$(printf '%s' "$code" | shasum -a 256 | cut -d' ' -f1)
 supabase db query --linked "insert into private.presenter_code (code_hash) values (decode('$hash', 'hex'))
   on conflict (id) do update set code_hash = excluded.code_hash"

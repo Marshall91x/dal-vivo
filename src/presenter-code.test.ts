@@ -1,10 +1,11 @@
-import { takePresenterCode } from './presenter-code';
+import { forgetPresenterCode, takePresenterCode } from './presenter-code';
 
 function memoryStorage(initial: Record<string, string> = {}) {
   const values = new Map(Object.entries(initial));
   return {
     getItem: (key: string) => values.get(key) ?? null,
     setItem: (key: string, value: string) => void values.set(key, value),
+    removeItem: (key: string) => void values.delete(key),
   };
 }
 
@@ -56,6 +57,7 @@ describe('takePresenterCode', () => {
       setItem: () => {
         throw new Error('SecurityError');
       },
+      removeItem: () => undefined,
     };
 
     expect(takePresenterCode(browser('#presenter=s3cret-code', blocked))).toBe('s3cret-code');
@@ -64,5 +66,28 @@ describe('takePresenterCode', () => {
 
   it('is null outside a browser', () => {
     expect(takePresenterCode(undefined)).toBeNull();
+  });
+});
+
+describe('forgetPresenterCode', () => {
+  it('drops the stored code, so the tab goes back to the public view', () => {
+    const storage = memoryStorage();
+    takePresenterCode(browser('#presenter=wrong', storage));
+
+    forgetPresenterCode(browser('', storage));
+
+    expect(takePresenterCode(browser('', storage))).toBeNull();
+  });
+
+  it('ignores blocked storage and the absence of a browser', () => {
+    const blocked = {
+      ...memoryStorage(),
+      removeItem: () => {
+        throw new Error('SecurityError');
+      },
+    };
+
+    expect(() => forgetPresenterCode(browser('', blocked))).not.toThrow();
+    expect(() => forgetPresenterCode(undefined)).not.toThrow();
   });
 });

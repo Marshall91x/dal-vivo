@@ -24,7 +24,7 @@ export type TalkBackend = {
 };
 
 export function createSupabaseTalkBackend(client: SupabaseClient): TalkBackend {
-  const call = async (fn: string, args: Record<string, string>) => {
+  const call = async (fn: string, args: Record<string, string>): Promise<unknown> => {
     const { data, error } = await client.rpc(fn, args);
     if (error) throw error;
     return data;
@@ -42,8 +42,8 @@ export function createSupabaseTalkBackend(client: SupabaseClient): TalkBackend {
     connect(deviceId, handlers) {
       let channel: RealtimeChannel | undefined;
       let closed = false;
-      const key = deviceId === null ? Promise.resolve(null) : presenceKeyFor(deviceId);
-      void key.then((key) => {
+      const presenceKey = deviceId === null ? Promise.resolve(null) : presenceKeyFor(deviceId);
+      void presenceKey.then((key) => {
         if (closed) return;
         // Keyed per device so several tabs on one phone count once (SPEC S11).
         const joined = client.channel(

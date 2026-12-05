@@ -14,24 +14,29 @@ type Props = {
   code: string;
   // Where the audience joins: the origin of this very page, production or a PR preview.
   publicUrl: string;
+  onInvalidCode: () => void;
 };
 
 // The big screen (SPEC S2, S4, S11). The commands are visible to anyone who reads the bundle:
 // what protects the talk is the server, which refuses them without the code.
-export function PresenterScreen({ backend, code, publicUrl }: Props) {
+export function PresenterScreen({ backend, code, publicUrl, onInvalidCode }: Props) {
   const [valid, setValid] = useState<boolean | null>(null);
 
   useEffect(() => {
     let active = true;
     // A failed check (offline) keeps the connecting indicator: reloading the tab retries.
     backend.checkPresenterCode(code).then(
-      (ok) => active && setValid(ok),
+      (ok) => {
+        if (!active) return;
+        setValid(ok);
+        if (!ok) onInvalidCode();
+      },
       () => undefined,
     );
     return () => {
       active = false;
     };
-  }, [backend, code]);
+  }, [backend, code, onInvalidCode]);
 
   if (valid === null) return <ConnectingScreen />;
   if (!valid) {
@@ -46,19 +51,25 @@ export function PresenterScreen({ backend, code, publicUrl }: Props) {
   return <PresenterConsole backend={backend} code={code} publicUrl={publicUrl} />;
 }
 
-function PresenterConsole({ backend, code, publicUrl }: Props) {
+function PresenterConsole({ backend, code, publicUrl }: Omit<Props, 'onInvalidCode'>) {
   // null: the big screen follows the talk without counting itself (SPEC S11).
   const { phase, closed, connectedDevices } = useTalk(backend, null);
   const [askingReset, setAskingReset] = useState(false);
   const [failed, setFailed] = useState(false);
+  // One command at a time: two requests in flight could reach the server in either order.
+  const [busy, setBusy] = useState(false);
 
   if (phase === null) return <ConnectingScreen />;
 
   const index = phases.indexOf(phase);
   const run = (command: (code: string) => Promise<void>) => {
+    if (busy) return;
+    setBusy(true);
     setAskingReset(false);
     setFailed(false);
-    command(code).catch(() => setFailed(true));
+    command(code)
+      .catch(() => setFailed(true))
+      .finally(() => setBusy(false));
   };
   const goTo = (target: Phase | undefined) => target && run((c) => backend.setPhase(c, target));
   const canClose = !closed && (phase === 'survey' || phase === 'candidates');
@@ -70,6 +81,9 @@ function PresenterConsole({ backend, code, publicUrl }: Props) {
     >
       {phase === 'waiting' ? (
         <>
+          <Text className="text-xl font-bold uppercase tracking-widest text-accent">
+            {copy.phaseTitles.waiting}
+          </Text>
           <Text
             accessibilityRole="header"
             className="text-center text-4xl font-extrabold text-text"
@@ -100,7 +114,11 @@ function PresenterConsole({ backend, code, publicUrl }: Props) {
         <View className="items-center gap-4">
           <Text className="text-center text-xl text-text">{copy.presenter.resetQuestion}</Text>
           <View className="flex-row flex-wrap justify-center gap-3">
-            <Command label={copy.presenter.resetConfirm} onPress={() => run(backend.resetTalk)} />
+            <Command
+              label={copy.presenter.resetConfirm}
+              disabled={busy}
+              onPress={() => run(backend.resetTalk)}
+            />
             <Command label={copy.presenter.resetCancel} onPress={() => setAskingReset(false)} />
           </View>
         </View>
@@ -108,27 +126,34 @@ function PresenterConsole({ backend, code, publicUrl }: Props) {
         <View className="flex-row flex-wrap justify-center gap-3">
           <Command
             label={copy.presenter.previous}
-            disabled={index === 0}
+            disabled={busy || index === 0}
             onPress={() => goTo(phases[index - 1])}
           />
           <Command
             label={copy.presenter.next}
-            disabled={index === phases.length - 1}
+            disabled={busy || index === phases.length - 1}
             onPress={() => goTo(phases[index + 1])}
           />
           <Command
             label={copy.presenter.close}
-            disabled={!canClose}
+            disabled={busy || !canClose}
             onPress={() => run(backend.closePhase)}
           />
-          <Command label={copy.presenter.reset} onPress={() => setAskingReset(true)} />
+          <Command
+            label={copy.presenter.reset}
+            disabled={busy}
+            onPress={() => setAskingReset(true)}
+          />
         </View>
       )}
-      {failed && (
-        <Text accessibilityLiveRegion="polite" className="text-center text-xl text-accent-alt">
-          {copy.presenter.commandFailed}
-        </Text>
-      )}
+      {/* Always mounted: screen readers skip a live region inserted together with its text. */}
+      <Text
+        testID="command-status"
+        accessibilityLiveRegion="polite"
+        className="text-center text-xl text-accent-alt"
+      >
+        {failed ? copy.presenter.commandFailed : ''}
+      </Text>
     </ScrollView>
   );
 }

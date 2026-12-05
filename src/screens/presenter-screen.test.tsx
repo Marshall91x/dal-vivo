@@ -8,10 +8,20 @@ import { PresenterScreen } from './presenter-screen';
 jest.mock('uqr', () => ({ renderSVG: jest.fn(jest.requireActual('uqr').renderSVG) }));
 
 const publicUrl = 'https://dalvivo.vercel.app';
+const onInvalidCode = jest.fn();
+
+beforeEach(() => onInvalidCode.mockClear());
 
 async function presenter(row: unknown) {
   const fake = fakeTalkBackend([row]);
-  await render(<PresenterScreen backend={fake.backend} code="code-1" publicUrl={publicUrl} />);
+  await render(
+    <PresenterScreen
+      backend={fake.backend}
+      code="code-1"
+      publicUrl={publicUrl}
+      onInvalidCode={onInvalidCode}
+    />,
+  );
   await act(async () => {});
   return fake;
 }
@@ -23,7 +33,14 @@ describe('PresenterScreen', () => {
     const { backend } = fakeTalkBackend();
     backend.checkPresenterCode.mockReturnValue(new Promise(() => undefined));
 
-    await render(<PresenterScreen backend={backend} code="code-1" publicUrl={publicUrl} />);
+    await render(
+      <PresenterScreen
+        backend={backend}
+        code="code-1"
+        publicUrl={publicUrl}
+        onInvalidCode={onInvalidCode}
+      />,
+    );
 
     expect(screen.getByLabelText(copy.connecting)).toBeOnTheScreen();
     expect(backend.checkPresenterCode).toHaveBeenCalledWith('code-1');
@@ -33,25 +50,42 @@ describe('PresenterScreen', () => {
     const { backend } = fakeTalkBackend();
     backend.checkPresenterCode.mockResolvedValue(false);
 
-    await render(<PresenterScreen backend={backend} code="wrong" publicUrl={publicUrl} />);
+    await render(
+      <PresenterScreen
+        backend={backend}
+        code="wrong"
+        publicUrl={publicUrl}
+        onInvalidCode={onInvalidCode}
+      />,
+    );
     await act(async () => {});
 
     expect(screen.getByRole('header', { name: copy.presenter.invalidLink })).toBeOnTheScreen();
     expect(screen.queryByRole('button')).toBeNull();
     expect(backend.connect).not.toHaveBeenCalled();
+    // So a reload, or the public link in the same tab, no longer reopens the refused view.
+    expect(onInvalidCode).toHaveBeenCalledTimes(1);
   });
 
   it('keeps connecting when the check fails for the network, instead of calling the link invalid', async () => {
     const { backend } = fakeTalkBackend();
     backend.checkPresenterCode.mockRejectedValue(new Error('offline'));
 
-    await render(<PresenterScreen backend={backend} code="code-1" publicUrl={publicUrl} />);
+    await render(
+      <PresenterScreen
+        backend={backend}
+        code="code-1"
+        publicUrl={publicUrl}
+        onInvalidCode={onInvalidCode}
+      />,
+    );
     await act(async () => {});
 
     expect(screen.getByLabelText(copy.connecting)).toBeOnTheScreen();
     expect(screen.queryByText(copy.presenter.invalidLink)).toBeNull();
     expect(screen.queryByRole('button')).toBeNull();
     expect(backend.connect).not.toHaveBeenCalled();
+    expect(onInvalidCode).not.toHaveBeenCalled();
   });
 
   it('follows the talk without counting itself among the connected devices', async () => {
@@ -71,6 +105,7 @@ describe('PresenterScreen', () => {
         uri: `data:image/svg+xml;utf8,${jest.mocked(renderSVG).mock.results[0].value}`,
       });
       expect(screen.getByText('dalvivo.vercel.app')).toBeOnTheScreen();
+      expect(screen.getByText(copy.phaseTitles.waiting)).toBeOnTheScreen();
     });
 
     it('counts the connected people and promises anonymous data', async () => {
@@ -134,7 +169,7 @@ describe('PresenterScreen', () => {
     expect(button(copy.presenter.previous)).toBeEnabled();
   });
 
-  describe('«Azzera tutto»', () => {
+  describe('reset', () => {
     it('asks for confirmation before resetting', async () => {
       const { backend } = await presenter({ phase: 'reveal', revision: 4, closed: false });
 
@@ -156,6 +191,32 @@ describe('PresenterScreen', () => {
       expect(backend.resetTalk).not.toHaveBeenCalled();
       expect(button(copy.presenter.reset)).toBeOnTheScreen();
     });
+  });
+
+  it('runs one command at a time, so a slow request cannot land after a newer one', async () => {
+    const { backend } = await presenter({ phase: 'survey', revision: 1, closed: false });
+    let finish: () => void = () => undefined;
+    backend.setPhase.mockReturnValueOnce(new Promise<void>((resolve) => (finish = resolve)));
+
+    await act(async () => fireEvent.press(button(copy.presenter.next)));
+    expect(button(copy.presenter.previous)).toBeDisabled();
+    expect(button(copy.presenter.reset)).toBeDisabled();
+    await act(async () => fireEvent.press(button(copy.presenter.previous)));
+    expect(backend.setPhase).toHaveBeenCalledTimes(1);
+
+    await act(async () => finish());
+    expect(button(copy.presenter.previous)).toBeEnabled();
+  });
+
+  it('keeps the error region mounted, so screen readers announce the message when it appears', async () => {
+    const { backend } = await presenter({ phase: 'survey', revision: 1, closed: false });
+    const region = screen.getByTestId('command-status');
+    expect(region).toHaveProp('accessibilityLiveRegion', 'polite');
+    backend.setPhase.mockRejectedValueOnce(new Error('offline'));
+
+    await act(async () => fireEvent.press(button(copy.presenter.next)));
+
+    expect(screen.getByTestId('command-status')).toHaveTextContent(copy.presenter.commandFailed);
   });
 
   it('says when the server refuses a command, and clears it on the next success', async () => {
