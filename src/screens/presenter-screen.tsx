@@ -9,7 +9,8 @@ import brand from '../theme/brand.json';
 import { useTalk } from '../use-talk';
 import { ConnectingScreen } from './connecting-screen';
 
-const checkRetryMs = 3000;
+// Retry delay for a check or a read that failed for the network.
+const retryMs = 3000;
 
 type Props = {
   backend: TalkBackend;
@@ -36,7 +37,7 @@ export function PresenterScreen({ backend, code, publicUrl, onInvalidCode }: Pro
         },
         // Network failure: keep connecting and ask again, no action needed mid-talk.
         () => {
-          if (active) retry = setTimeout(check, checkRetryMs);
+          if (active) retry = setTimeout(check, retryMs);
         },
       );
     void check();
@@ -70,6 +71,13 @@ function PresenterConsole({ backend, code, publicUrl }: Omit<Props, 'onInvalidCo
   const [busy, setBusy] = useState(false);
   // Counts finished commands: it changes every time, even when busy flips within one React batch.
   const [finished, setFinished] = useState(0);
+  const mounted = useRef(true);
+  useEffect(
+    () => () => {
+      mounted.current = false;
+    },
+    [],
+  );
   // Unlock only once a render with the new phase is on screen, so no command starts from a stale one.
   useEffect(() => {
     running.current = false;
@@ -85,17 +93,20 @@ function PresenterConsole({ backend, code, publicUrl }: Omit<Props, 'onInvalidCo
     setAskingReset(false);
     setFailed(false);
     command(code)
-      // Realtime may bring the new phase after the reply: read it now, so the next command starts
-      // from it. A failed read leaves it to realtime.
-      .then(
-        () => refresh().catch(() => undefined),
-        () => setFailed(true),
-      )
+      // Realtime may bring the new phase after the reply: read it now, and again until it comes,
+      // so the next command never starts from a stale phase.
+      .then(readUntilApplied, () => setFailed(true))
       .finally(() => {
         setBusy(false);
         setFinished((count) => count + 1);
       });
   };
+  const readUntilApplied = (): Promise<void> =>
+    mounted.current
+      ? refresh().catch(() =>
+          new Promise((resolve) => setTimeout(resolve, retryMs)).then(readUntilApplied),
+        )
+      : Promise.resolve();
   const goTo = (target: Phase | undefined) => target && run((c) => backend.setPhase(c, target));
   const canClose = !closed && (phase === 'survey' || phase === 'candidates');
 
@@ -139,11 +150,7 @@ function PresenterConsole({ backend, code, publicUrl }: Omit<Props, 'onInvalidCo
         <View className="items-center gap-4">
           <Text className="text-center text-xl text-text">{copy.presenter.resetQuestion}</Text>
           <View className="flex-row flex-wrap justify-center gap-3">
-            <Command
-              label={copy.presenter.resetConfirm}
-              disabled={busy}
-              onPress={() => run(backend.resetTalk)}
-            />
+            <Command label={copy.presenter.resetConfirm} onPress={() => run(backend.resetTalk)} />
             <Command label={copy.presenter.resetCancel} onPress={() => setAskingReset(false)} />
           </View>
         </View>

@@ -85,4 +85,13 @@ describe('App', () => {
     expect(mockCheckPresenterCode).toHaveBeenLastCalledWith('code-1');
     expect(screen.queryByText(copy.presenter.invalidLink)).toBeNull();
   });
+
+  it('stops listening to the address bar when the app goes away', async () => {
+    const { unmount } = await render(<App />);
+    expect(listeners.has('hashchange')).toBe(true);
+
+    await act(async () => unmount());
+
+    expect(listeners.has('hashchange')).toBe(false);
+  });
 });

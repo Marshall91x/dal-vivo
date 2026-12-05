@@ -295,6 +295,56 @@ describe('PresenterScreen', () => {
     ]);
   });
 
+  it('keeps the commands locked and reads again when the read after a command fails', async () => {
+    jest.useFakeTimers();
+    try {
+      const { backend } = await presenter({ phase: 'survey', revision: 1, closed: false });
+      backend.fetchPhaseRow
+        .mockRejectedValueOnce(new Error('offline'))
+        .mockResolvedValueOnce({ phase: 'candidates', revision: 2, closed: false });
+
+      await press(copy.presenter.next);
+      await press(copy.presenter.previous);
+      expect(backend.setPhase.mock.calls).toEqual([['code-1', 'candidates']]);
+
+      await act(async () => jest.advanceTimersByTime(3000));
+      await press(copy.presenter.previous);
+
+      expect(backend.setPhase.mock.calls).toEqual([
+        ['code-1', 'candidates'],
+        ['code-1', 'survey'],
+      ]);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('stops reading again once the screen is gone', async () => {
+    jest.useFakeTimers();
+    try {
+      const { backend } = fakeTalkBackend([{ phase: 'survey', revision: 1, closed: false }]);
+      const { unmount } = await render(
+        <PresenterScreen
+          backend={backend}
+          code="code-1"
+          publicUrl={publicUrl}
+          onInvalidCode={onInvalidCode}
+        />,
+      );
+      await act(async () => {});
+      backend.fetchPhaseRow.mockRejectedValue(new Error('offline'));
+      await press(copy.presenter.next);
+      const reads = backend.fetchPhaseRow.mock.calls.length;
+
+      await act(async () => unmount());
+      await act(async () => jest.advanceTimersByTime(30000));
+
+      expect(backend.fetchPhaseRow).toHaveBeenCalledTimes(reads);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it('keeps the error region mounted, so screen readers announce the message when it appears', async () => {
     const { backend } = await presenter({ phase: 'survey', revision: 1, closed: false });
     const region = screen.getByTestId('command-status');
