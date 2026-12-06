@@ -8,11 +8,11 @@ export const copy = {
     privacy: 'Voti anonimi, cancellati dopo il talk',
   },
   connecting: 'Collegamento in corso',
-  // Phase titles, shown on the big screen and on phones until DV-05 and DV-06 add their screens.
+  // Phase titles, shown on the big screen and on phones until DV-06 adds the reveal screen.
   phaseTitles: {
     waiting: 'Attesa',
     survey: 'Sondaggio',
-    candidates: 'Chi assumereste?',
+    candidates: 'Voto candidati',
     reveal: 'Rivelazione',
   },
   // Survey (SPEC S5); option keys match the votes migration.
@@ -24,6 +24,41 @@ export const copy = {
       daily: 'Ogni giorno',
       cant_live_without: 'Non posso più farne a meno',
     },
+  },
+  // Candidates vote (SPEC S10): the report card of the 27/11 experiment, values per option key.
+  // Option keys match the votes migration.
+  candidates: {
+    question: 'Chi assumereste?',
+    options: {
+      candidate_1: 'Candidato 1',
+      candidate_2: 'Candidato 2',
+    },
+    reportCard: [
+      { label: 'Il login funziona', values: { candidate_1: true, candidate_2: true } },
+      {
+        label: "Usa le librerie e lo stile dell'azienda",
+        values: { candidate_1: false, candidate_2: true },
+      },
+      {
+        label: "La chiave d'accesso è cifrata e protetta",
+        values: { candidate_1: false, candidate_2: true },
+      },
+      {
+        label: "L'indirizzo del server non è scritto nel codice",
+        values: { candidate_1: false, candidate_2: true },
+      },
+      {
+        label: 'I testi si cambiano senza toccare il codice',
+        values: { candidate_1: false, candidate_2: true },
+      },
+      { label: 'Test automatici', values: { candidate_1: 4, candidate_2: 20 } },
+    ],
+  },
+  // Any report card line; ✓ and ✗ are spoken as words, screen readers read symbol names.
+  reportCard: {
+    yes: { mark: '✓', spoken: 'sì' },
+    no: { mark: '✗', spoken: 'no' },
+    rowSpoken: (label: string, value: string) => `${label}: ${value}`,
   },
   // Phones never see results, only the fate of their own vote (SPEC S9).
   vote: {

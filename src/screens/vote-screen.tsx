@@ -1,9 +1,17 @@
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 
-import type { Ballot } from '../ballots';
+import type { Ballot, ReportRow } from '../ballots';
 import { copy } from '../copy';
 import type { TalkBackend } from '../talk-backend';
 import { useVote } from '../use-vote';
+
+// Share of the screen a card takes. The cards sit inside the screen's padding, so at 0.85 the
+// second one was hidden; at 0.7 it peeks out about 50 px on a 390 px phone and invites the swipe.
+const cardShare = 0.7;
+// Cards stay readable on a desktop browser instead of stretching across it.
+const maxCardWidth = 420;
+// Below this a side-by-side card is too narrow to read (200% zoom on a phone): stack them instead.
+const minCardWidth = 220;
 
 type Props = {
   backend: TalkBackend;
@@ -21,6 +29,41 @@ export function VoteScreen({ backend, deviceId, ballot, closed }: Props) {
     status === 'failed' && copy.vote.failed,
     closed && copy.vote.closed,
   ].filter((m) => m !== false);
+  const { width } = useWindowDimensions();
+  const hasCards = ballot.options.every((o) => o.card);
+  const cardWidth = Math.min(width * cardShare, maxCardWidth);
+  const sideBySide = cardWidth >= minCardWidth;
+
+  const card = (
+    { id, label, card: rows }: Ballot['options'][number],
+    style?: { width: number },
+  ) => (
+    <View
+      key={id}
+      style={style}
+      className={`gap-3 rounded-2xl border-2 bg-surface p-5 ${saved === id ? 'border-accent' : 'border-border'}`}
+    >
+      {rows?.map((row) => <CardRow key={row.label} row={row} />)}
+      {option(id, label)}
+    </View>
+  );
+
+  const option = (id: string, label: string) => {
+    const selected = saved === id;
+    const disabled = closed || status === 'sending';
+    return (
+      <Pressable
+        key={id}
+        accessibilityRole="radio"
+        aria-checked={selected}
+        disabled={disabled}
+        onPress={() => vote(id)}
+        className={`min-h-16 justify-center rounded-2xl border-2 px-5 py-4 ${selected ? 'border-accent bg-accent' : 'border-border bg-surface'} ${disabled ? 'opacity-60' : ''}`}
+      >
+        <Text className="text-center text-2xl font-bold text-text">{label}</Text>
+      </Pressable>
+    );
+  };
 
   return (
     <ScrollView
@@ -32,22 +75,24 @@ export function VoteScreen({ backend, deviceId, ballot, closed }: Props) {
       </Text>
       {/* A radio group: web screen readers announce «checked», they ignore «selected» on buttons. */}
       <View accessibilityRole="radiogroup" accessibilityLabel={ballot.question} className="gap-4">
-      {ballot.options.map(({ id, label }) => {
-        const selected = saved === id;
-        const disabled = closed || status === 'sending';
-        return (
-          <Pressable
-            key={id}
-            accessibilityRole="radio"
-            aria-checked={selected}
-            disabled={disabled}
-            onPress={() => vote(id)}
-            className={`min-h-16 justify-center rounded-2xl border-2 px-5 py-4 ${selected ? 'border-accent bg-accent' : 'border-border bg-surface'} ${disabled ? 'opacity-60' : ''}`}
-          >
-            <Text className="text-center text-2xl font-bold text-text">{label}</Text>
-          </Pressable>
-        );
-      })}
+        {hasCards ? (
+          sideBySide ? (
+            // Side by side, swiped one at a time (SPEC S10). On the web, paging is CSS scroll
+            // snapping on each card.
+            <ScrollView
+              testID="swipe-cards"
+              horizontal
+              pagingEnabled
+              contentContainerClassName="gap-4"
+            >
+              {ballot.options.map((o) => card(o, { width: cardWidth }))}
+            </ScrollView>
+          ) : (
+            ballot.options.map((o) => card(o))
+          )
+        ) : (
+          ballot.options.map(({ id, label }) => option(id, label))
+        )}
       </View>
       {/* Always mounted: screen readers skip a live region inserted together with its text. */}
       <View testID="vote-status" accessibilityLiveRegion="polite" className="gap-1">
@@ -58,5 +103,23 @@ export function VoteScreen({ backend, deviceId, ballot, closed }: Props) {
         ))}
       </View>
     </ScrollView>
+  );
+}
+
+// One report card line, spoken as words.
+function CardRow({ row: { label, value } }: { row: ReportRow }) {
+  const { yes, no } = copy.reportCard;
+  const shown =
+    typeof value === 'number' ? { mark: String(value), spoken: String(value) } : value ? yes : no;
+  return (
+    <View
+      accessible
+      accessibilityLabel={copy.reportCard.rowSpoken(label, shown.spoken)}
+      className="flex-row items-center justify-between gap-3"
+    >
+      {/* At 200% a long word may break, so the mark never leaves the card. */}
+      <Text className="min-w-0 flex-1 break-words text-lg text-text">{label}</Text>
+      <Text className="shrink-0 text-2xl font-bold text-accent-alt">{shown.mark}</Text>
+    </View>
   );
 }

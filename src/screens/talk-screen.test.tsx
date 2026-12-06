@@ -24,16 +24,13 @@ describe('TalkScreen', () => {
     expect(screen.getByRole('header', { name: copy.waiting.title })).toBeOnTheScreen();
   });
 
-  it.each([
-    ['candidates', copy.phaseTitles.candidates],
-    ['reveal', copy.phaseTitles.reveal],
-  ])('shows the %s screen when the presenter opens it', async (phase, title) => {
+  it('shows the reveal screen when the presenter opens it', async () => {
     const { backend, live } = fakeTalkBackend([{ phase: 'waiting', revision: 0, closed: false }]);
     await render(<TalkScreen backend={backend} deviceId="device-1" />);
 
-    await act(async () => live().onPhaseRow({ phase, revision: 1, closed: false }));
+    await act(async () => live().onPhaseRow({ phase: 'reveal', revision: 1, closed: false }));
 
-    expect(screen.getByRole('header', { name: title })).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: copy.phaseTitles.reveal })).toBeOnTheScreen();
   });
 
   it('goes back to the waiting screen after a reset', async () => {
@@ -57,5 +54,21 @@ describe('TalkScreen', () => {
 
     expect(backend.castVote).toHaveBeenCalledWith('device-1', 'survey', 'never');
     expect(screen.getByText(copy.vote.closed)).toBeOnTheScreen();
+  });
+
+  it('moves from the survey to the candidates vote with no choice carried over', async () => {
+    const { backend, live } = fakeTalkBackend([{ phase: 'survey', revision: 1, closed: false }]);
+    await render(<TalkScreen backend={backend} deviceId="device-1" />);
+    await act(async () => {});
+    await act(async () => fireEvent.press(screen.getByRole('radio', { name: 'Mai' })));
+
+    await act(async () => live().onPhaseRow({ phase: 'candidates', revision: 2, closed: false }));
+
+    expect(screen.getByRole('header', { name: copy.candidates.question })).toBeOnTheScreen();
+    expect(backend.fetchMyVote).toHaveBeenLastCalledWith('device-1', 'candidates');
+    expect(screen.getByRole('radio', { name: 'Candidato 1' })).not.toBeChecked();
+    expect(screen.queryByText(copy.vote.saved)).toBeNull();
+    await act(async () => fireEvent.press(screen.getByRole('radio', { name: 'Candidato 1' })));
+    expect(backend.castVote).toHaveBeenLastCalledWith('device-1', 'candidates', 'candidate_1');
   });
 });

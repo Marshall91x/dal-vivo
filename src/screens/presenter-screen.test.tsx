@@ -344,6 +344,19 @@ describe('PresenterScreen', () => {
       expect(screen.getByText(copy.presenter.votes(3))).toBeOnTheScreen();
     });
 
+    it('counts the candidates vote live, and splits it between the candidates once closed', async () => {
+      const { backend, live } = await presenter({ phase: 'candidates', revision: 1, closed: false });
+      expect(backend.fetchTally).toHaveBeenCalledWith('code-1', 'candidates');
+      backend.fetchTally.mockResolvedValue({ candidate_1: 1, candidate_2: 3 });
+
+      await act(async () => live().onPhaseRow({ phase: 'candidates', revision: 2, closed: true }));
+
+      expect(screen.getByText(copy.candidates.question)).toBeOnTheScreen();
+      expect(screen.getByText(copy.presenter.votes(4))).toBeOnTheScreen();
+      expect(screen.getByLabelText('Candidato 1: 25%')).toBeOnTheScreen();
+      expect(screen.getByLabelText('Candidato 2: 75%')).toBeOnTheScreen();
+    });
+
     it('shows zero percent everywhere when nobody voted', async () => {
       await presenter({ phase: 'survey', revision: 1, closed: true });
 
