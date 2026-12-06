@@ -4,6 +4,7 @@ import type { Ballot, ReportRow } from '../ballots';
 import { copy } from '../copy';
 import type { TalkBackend } from '../talk-backend';
 import { useVote } from '../use-vote';
+import { useCompact } from './use-compact';
 
 // Share of the screen a card takes. The cards sit inside the screen's padding, so at 0.85 the
 // second one was hidden; at 0.7 it peeks out about 50 px on a 390 px phone and invites the swipe.
@@ -33,6 +34,7 @@ export function VoteScreen({ backend, deviceId, ballot, closed }: Props) {
   const hasCards = ballot.options.every((o) => o.card);
   const cardWidth = Math.min(width * cardShare, maxCardWidth);
   const sideBySide = cardWidth >= minCardWidth;
+  const compact = useCompact();
 
   const card = (
     { id, label, card: rows }: Ballot['options'][number],
@@ -41,9 +43,9 @@ export function VoteScreen({ backend, deviceId, ballot, closed }: Props) {
     <View
       key={id}
       style={style}
-      className={`gap-3 rounded-2xl border-2 bg-surface p-5 ${saved === id ? 'border-accent' : 'border-border'}`}
+      className={`gap-3 rounded-2xl border-2 bg-surface ${compact ? 'p-2' : 'p-5'} ${saved === id ? 'border-accent' : 'border-border'}`}
     >
-      {rows?.map((row) => <CardRow key={row.label} row={row} />)}
+      {rows?.map((row) => <CardRow key={row.label} row={row} compact={compact} />)}
       {option(id, label)}
     </View>
   );
@@ -58,9 +60,11 @@ export function VoteScreen({ backend, deviceId, ballot, closed }: Props) {
         aria-checked={selected}
         disabled={disabled}
         onPress={() => vote(id)}
-        className={`min-h-16 justify-center rounded-2xl border-2 px-5 py-4 ${selected ? 'border-accent bg-accent' : 'border-border bg-surface'} ${disabled ? 'opacity-60' : ''}`}
+        className={`min-h-16 justify-center rounded-2xl border-2 py-4 ${compact ? 'px-2' : 'px-5'} ${selected ? 'border-accent bg-accent' : 'border-border bg-surface'} ${disabled ? 'opacity-60' : ''}`}
       >
-        <Text className="text-center text-2xl font-bold text-text">{label}</Text>
+        <Text className={`text-center font-bold text-text ${compact ? 'text-xl' : 'text-2xl'}`}>
+          {label}
+        </Text>
       </Pressable>
     );
   };
@@ -68,9 +72,12 @@ export function VoteScreen({ backend, deviceId, ballot, closed }: Props) {
   return (
     <ScrollView
       className="flex-1 bg-background"
-      contentContainerClassName="grow justify-center gap-4 p-6"
+      contentContainerClassName={`grow justify-center gap-4 ${compact ? 'p-2' : 'p-6'}`}
     >
-      <Text accessibilityRole="header" className="mb-2 text-center text-3xl font-extrabold text-text">
+      <Text
+        accessibilityRole="header"
+        className={`mb-2 text-center font-extrabold text-text ${compact ? 'text-xl' : 'text-3xl'}`}
+      >
         {ballot.question}
       </Text>
       {/* A radio group: web screen readers announce «checked», they ignore «selected» on buttons. */}
@@ -107,7 +114,7 @@ export function VoteScreen({ backend, deviceId, ballot, closed }: Props) {
 }
 
 // One report card line, spoken as words.
-function CardRow({ row: { label, value } }: { row: ReportRow }) {
+function CardRow({ row: { label, value }, compact }: { row: ReportRow; compact: boolean }) {
   const { yes, no } = copy.reportCard;
   const shown =
     typeof value === 'number' ? { mark: String(value), spoken: String(value) } : value ? yes : no;
@@ -118,7 +125,9 @@ function CardRow({ row: { label, value } }: { row: ReportRow }) {
       className="flex-row items-center justify-between gap-3"
     >
       {/* At 200% a long word may break, so the mark never leaves the card. */}
-      <Text className="min-w-0 flex-1 break-words text-lg text-text">{label}</Text>
+      <Text className={`min-w-0 flex-1 break-words text-text ${compact ? 'text-base' : 'text-lg'}`}>
+        {label}
+      </Text>
       <Text className="shrink-0 text-2xl font-bold text-accent-alt">{shown.mark}</Text>
     </View>
   );

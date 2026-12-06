@@ -10,19 +10,9 @@ const phone: BrowserContextOptions = {
   isMobile: true,
   hasTouch: true,
 };
-// A 320×568 phone with text at 200%, both ways a phone gets there.
-const smallPhone: BrowserContextOptions = { ...phone, viewport: { width: 320, height: 568 } };
-const textAt200 = [
-  // Page zoom halves the CSS viewport, as it does in a browser.
-  { name: 'page zoom', options: { ...phone, viewport: { width: 160, height: 284 } }, css: '' },
-  // Text-only scaling (Android font size) keeps the layout width: the candidate cards stay side by side.
-  // !important: react-native-web pins html to 100%.
-  {
-    name: 'text scaling',
-    options: smallPhone,
-    css: 'html { -webkit-text-size-adjust: 200% !important; text-size-adjust: 200% !important; }',
-  },
-];
+// A 320×568 phone with text at 200%. Chrome on Android applies the system font size as page zoom,
+// which halves the CSS viewport as it does on a desktop browser.
+const smallPhoneAt200: BrowserContextOptions = { ...phone, viewport: { width: 160, height: 284 } };
 const bigScreen: BrowserContextOptions = { viewport: { width: 1440, height: 900 } };
 
 // Shared by the pages of the running test; safe because the tests run one at a time (workers: 1).
@@ -31,7 +21,7 @@ const hosted = (url: URL) => url.hostname.endsWith('supabase.co');
 
 // Any request or realtime socket to a hosted Supabase project fails the run: the talk's data is
 // never touched.
-async function open(browser: Browser, options: BrowserContextOptions, path = '/', css = '') {
+async function open(browser: Browser, options: BrowserContextOptions, path = '/') {
   const context = await browser.newContext(options);
   await context.route(hosted, (route) => {
     offLimits.push(route.request().url());
@@ -43,7 +33,6 @@ async function open(browser: Browser, options: BrowserContextOptions, path = '/'
   });
   const page = await context.newPage();
   await page.goto(path);
-  if (css) await page.addStyleTag({ content: css });
   return page;
 }
 
@@ -56,8 +45,8 @@ function presenterCode() {
 const openPresenter = (browser: Browser) =>
   open(browser, bigScreen, `/#presenter=${presenterCode()}`);
 
-async function openPhone(browser: Browser, options = phone, css = '') {
-  const page = await open(browser, options, '/', css);
+async function openPhone(browser: Browser, options = phone) {
+  const page = await open(browser, options);
   await expect(page.getByRole('heading', { name: copy.waiting.title })).toBeVisible();
   // Survives only if the page is never reloaded.
   await page.evaluate(() => Object.assign(window, { e2eSamePage: true }));
@@ -96,7 +85,7 @@ const expectVotes = (big: Page, count: number) =>
 const expectShare = (big: Page, label: string, percent: number) =>
   expect(big.getByLabel(copy.presenter.optionShare(label, percent), { exact: true })).toBeVisible();
 
-// Every text and control can be scrolled fully into view, and nothing spills past the screen sides.
+// Every text and control can be scrolled fully into view, no word breaks, nothing spills past the sides.
 async function expectReadable(p: Page) {
   const problems = await p.evaluate(() => {
     const found: string[] = [];
@@ -113,6 +102,17 @@ async function expectReadable(p: Page) {
       const name = (el.textContent ?? '').trim().slice(0, 40);
       if (el.getBoundingClientRect().width === 0) continue;
       if (el.scrollWidth > el.clientWidth + 1) found.push(`«${name}» is cut on the side`);
+      // A word that wraps inside itself reads letter by letter: each word must sit on one line.
+      for (const node of el.childNodes) {
+        if (node.nodeType !== Node.TEXT_NODE) continue;
+        for (const match of (node.textContent ?? '').matchAll(/\S+/g)) {
+          const range = document.createRange();
+          range.setStart(node, match.index);
+          range.setEnd(node, match.index + match[0].length);
+          const lines = new Set([...range.getClientRects()].map((r) => Math.round(r.top)));
+          if (lines.size > 1) found.push(`«${match[0]}» breaks across lines`);
+        }
+      }
       el.scrollIntoView({ block: 'start', inline: 'nearest' });
       const top = el.getBoundingClientRect();
       el.scrollIntoView({ block: 'end', inline: 'nearest' });
@@ -188,34 +188,26 @@ test('presenter leads two phones through every phase, votes and reset', async ({
   for (const p of phones) expect(await p.evaluate(() => 'e2eSamePage' in window)).toBe(true);
 });
 
-for (const { name, options, css } of textAt200) {
-  test(`every phone screen stays readable at 320×568 with text at 200% (${name})`, async ({ browser }) => {
-    const big = await openPresenter(browser);
-    await expect(big.getByRole('heading', { name: copy.presenter.scanHint })).toBeVisible();
-    const p = await openPhone(browser, options, css);
-    if (css) {
-      const adjust = await p.evaluate(() =>
-        getComputedStyle(document.documentElement).getPropertyValue('-webkit-text-size-adjust'),
-      );
-      expect(adjust, 'text scaling applied').toBe('200%');
-    }
-    await expectReadable(p);
+test('every phone screen stays readable at 320×568 with text at 200%', async ({ browser }) => {
+  const big = await openPresenter(browser);
+  await expect(big.getByRole('heading', { name: copy.presenter.scanHint })).toBeVisible();
+  const p = await openPhone(browser, smallPhoneAt200);
+  await expectReadable(p);
 
-    await nextPhase(big, [p], copy.survey.question);
-    await expectReadable(p);
-    await vote(p, copy.survey.options.cant_live_without);
-    await press(big, copy.presenter.close);
-    await expectClosed([p]);
-    await expectReadable(p);
+  await nextPhase(big, [p], copy.survey.question);
+  await expectReadable(p);
+  await vote(p, copy.survey.options.cant_live_without);
+  await press(big, copy.presenter.close);
+  await expectClosed([p]);
+  await expectReadable(p);
 
-    await nextPhase(big, [p], copy.candidates.question);
-    await expectReadable(p);
-    await vote(p, copy.candidates.options.candidate_2);
-    await press(big, copy.presenter.close);
-    await expectClosed([p]);
-    await expectReadable(p);
+  await nextPhase(big, [p], copy.candidates.question);
+  await expectReadable(p);
+  await vote(p, copy.candidates.options.candidate_2);
+  await press(big, copy.presenter.close);
+  await expectClosed([p]);
+  await expectReadable(p);
 
-    await nextPhase(big, [p], copy.reveal);
-    await expectReadable(p);
-  });
-}
+  await nextPhase(big, [p], copy.reveal);
+  await expectReadable(p);
+});
