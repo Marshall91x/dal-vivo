@@ -4,6 +4,10 @@ import { copy } from '../copy';
 import { fakeTalkBackend } from '../testing/fake-talk-backend';
 import { TalkScreen } from './talk-screen';
 
+// The fixed S12 sentence, whatever numbers are configured.
+const revealSentence =
+  /^Questa app l'hanno costruita \d+ agenti in \d+(,\d+)? ore, con \d+ giri di revisione$/;
+
 describe('TalkScreen', () => {
   it('shows only a connecting indicator until the phase is known', async () => {
     const { backend } = fakeTalkBackend();
@@ -30,7 +34,7 @@ describe('TalkScreen', () => {
 
     await act(async () => live().onPhaseRow({ phase: 'reveal', revision: 1, closed: false }));
 
-    expect(screen.getByRole('header', { name: copy.phaseTitles.reveal })).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: revealSentence })).toBeOnTheScreen();
   });
 
   it('goes back to the waiting screen after a reset', async () => {

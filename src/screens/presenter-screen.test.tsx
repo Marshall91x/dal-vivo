@@ -10,6 +10,9 @@ import { PresenterScreen } from './presenter-screen';
 jest.mock('uqr', () => ({ renderSVG: jest.fn(jest.requireActual('uqr').renderSVG) }));
 
 const publicUrl = 'https://dalvivo.vercel.app';
+// The fixed S12 sentence, whatever numbers are configured.
+const revealSentence =
+  /^Questa app l'hanno costruita \d+ agenti in \d+(,\d+)? ore, con \d+ giri di revisione$/;
 const onInvalidCode = jest.fn();
 
 beforeEach(() => onInvalidCode.mockClear());
@@ -394,6 +397,12 @@ describe('PresenterScreen', () => {
         jest.useRealTimers();
       }
     });
+  });
+
+  it('shows the same reveal sentence as the phones', async () => {
+    await presenter({ phase: 'reveal', revision: 4, closed: false });
+
+    expect(screen.getByRole('header', { name: revealSentence })).toBeOnTheScreen();
   });
 
   it('has no phase after the reveal, which cannot be closed', async () => {

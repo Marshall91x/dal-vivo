@@ -1,5 +1,9 @@
 import brand from './theme/brand.json';
 
+// The only place for the reveal numbers (SPEC S12): written by hand with the real figures at the
+// end of construction, never computed live. Placeholders until then.
+const buildStats = { agents: 0, hours: 0, reviewRounds: 0 };
+
 // All user-facing Italian copy lives here (AGENTS.md §1).
 export const copy = {
   appName: brand.name,
@@ -8,13 +12,17 @@ export const copy = {
     privacy: 'Voti anonimi, cancellati dopo il talk',
   },
   connecting: 'Collegamento in corso',
-  // Phase titles, shown on the big screen and on phones until DV-06 adds the reveal screen.
+  // Phase titles, shown on the presenter's big screen.
   phaseTitles: {
     waiting: 'Attesa',
     survey: 'Sondaggio',
     candidates: 'Voto candidati',
     reveal: 'Rivelazione',
   },
+  reveal:
+    `Questa app l'hanno costruita ${buildStats.agents} agenti ` +
+    `in ${buildStats.hours.toLocaleString('it-IT')} ore, ` +
+    `con ${buildStats.reviewRounds} giri di revisione`,
   // Survey (SPEC S5); option keys match the votes migration.
   survey: {
     question: "Quanto usi l'AI nel tuo lavoro?",

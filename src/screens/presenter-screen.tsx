@@ -9,6 +9,7 @@ import type { TalkBackend } from '../talk-backend';
 import brand from '../theme/brand.json';
 import { useTalk } from '../use-talk';
 import { ConnectingScreen } from './connecting-screen';
+import { RevealSentence } from './reveal-screen';
 
 // Retry delay for a code check that failed for the network.
 const retryMs = 3000;
@@ -120,6 +121,8 @@ function PresenterConsole({ backend, code, publicUrl }: Omit<Props, 'onInvalidCo
           </Text>
           <Text className="text-center text-xl text-muted">{copy.waiting.privacy}</Text>
         </>
+      ) : phase === 'reveal' ? (
+        <RevealSentence />
       ) : (
         <Text accessibilityRole="header" className="text-center text-6xl font-extrabold text-text">
           {copy.phaseTitles[phase]}

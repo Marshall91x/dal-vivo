@@ -1,9 +1,8 @@
 import { ballots } from '../ballots';
-import { copy } from '../copy';
 import type { TalkBackend } from '../talk-backend';
 import { useTalk } from '../use-talk';
 import { ConnectingScreen } from './connecting-screen';
-import { PhaseScreen } from './phase-screen';
+import { RevealScreen } from './reveal-screen';
 import { VoteScreen } from './vote-screen';
 import { WaitingScreen } from './waiting-screen';
 
@@ -30,5 +29,5 @@ export function TalkScreen({ backend, deviceId }: Props) {
       />
     );
   }
-  return <PhaseScreen title={copy.phaseTitles[phase]} />;
+  return <RevealScreen />;
 }
