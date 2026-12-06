@@ -4,6 +4,7 @@ import { renderSVG } from 'uqr';
 
 import { copy } from '../copy';
 import { fakeTalkBackend } from '../testing/fake-talk-backend';
+import { revealSentence } from '../testing/reveal-sentence';
 import brand from '../theme/brand.json';
 import { PresenterScreen } from './presenter-screen';
 
@@ -394,6 +395,12 @@ describe('PresenterScreen', () => {
         jest.useRealTimers();
       }
     });
+  });
+
+  it('shows the same reveal sentence as the phones', async () => {
+    await presenter({ phase: 'reveal', revision: 4, closed: false });
+
+    expect(screen.getByRole('header', { name: revealSentence })).toBeOnTheScreen();
   });
 
   it('has no phase after the reveal, which cannot be closed', async () => {

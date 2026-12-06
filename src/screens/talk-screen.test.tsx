@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 
 import { copy } from '../copy';
 import { fakeTalkBackend } from '../testing/fake-talk-backend';
+import { revealSentence } from '../testing/reveal-sentence';
 import { TalkScreen } from './talk-screen';
 
 describe('TalkScreen', () => {
@@ -30,7 +31,7 @@ describe('TalkScreen', () => {
 
     await act(async () => live().onPhaseRow({ phase: 'reveal', revision: 1, closed: false }));
 
-    expect(screen.getByRole('header', { name: copy.phaseTitles.reveal })).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: revealSentence })).toBeOnTheScreen();
   });
 
   it('goes back to the waiting screen after a reset', async () => {
