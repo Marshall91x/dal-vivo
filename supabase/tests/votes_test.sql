@@ -2,7 +2,7 @@
 -- Anonymous votes (SPEC S3, S4, S9): one per device and ballot, changeable while the phase is open,
 -- counted only for the presenter.
 begin;
-select plan(19);
+select plan(24);
 
 insert into private.presenter_code (code_hash) values (sha256(convert_to('test-code', 'UTF8')));
 
@@ -27,6 +27,20 @@ select results_eq(
   $$select choice, votes from public.presenter_tally('test-code', 'survey') order by choice$$,
   $$values ('daily'::text, 2::bigint), ('sometimes'::text, 1::bigint)$$,
   'counts one vote per device, the last one it cast'
+);
+
+-- A phone that reloads reads back its own vote, and only its own (SPEC S3).
+select is(
+  public.my_vote('00000000-0000-4000-8000-000000000003', 'survey'), 'sometimes',
+  'a device reads back the last vote it cast'
+);
+select is(
+  public.my_vote('00000000-0000-4000-8000-000000000009', 'survey'), null,
+  'a device that has not voted reads nothing'
+);
+select is(
+  public.my_vote('00000000-0000-4000-8000-000000000001', 'candidates'), null,
+  'a vote counts only for its own ballot'
 );
 
 select throws_ok(
@@ -82,6 +96,10 @@ select is(
   (select count(*) from public.presenter_tally('test-code', 'survey')),
   0::bigint, 'reset deletes every vote'
 );
+select is(
+  public.my_vote('00000000-0000-4000-8000-000000000001', 'survey'), null,
+  'after a reset a device reads back no vote'
+);
 reset role;
 
 select table_privs_are(
@@ -94,6 +112,10 @@ select table_privs_are(
 select function_privs_are(
   'public', 'cast_vote', array['uuid', 'text', 'text'], 'anon', array['EXECUTE'],
   'anon can vote, through the function only'
+);
+select function_privs_are(
+  'public', 'my_vote', array['uuid', 'text'], 'anon', array['EXECUTE'],
+  'anon can read back its own vote, through the function only'
 );
 select is(
   (select rowsecurity from pg_tables where schemaname = 'public' and tablename = 'votes'),

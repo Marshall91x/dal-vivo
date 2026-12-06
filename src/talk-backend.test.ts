@@ -266,6 +266,20 @@ describe('votes', () => {
     await expect(backend.castVote('device-1', 'survey', 'daily')).rejects.toBe(error);
   });
 
+  it.each([
+    ['daily', 'daily'],
+    [null, null],
+    [42, null],
+  ])('reads back the device\'s own vote (%p)', async (data, expected) => {
+    const { fake, backend } = backendWith({ data, error: null });
+
+    await expect(backend.fetchMyVote('device-1', 'survey')).resolves.toBe(expected);
+    expect(fake.client.rpc).toHaveBeenCalledWith('my_vote', {
+      device_id: 'device-1',
+      ballot: 'survey',
+    });
+  });
+
   it('reads the tally with the code, as votes per option', async () => {
     const { fake, backend } = backendWith({
       data: [

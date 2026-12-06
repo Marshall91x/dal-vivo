@@ -8,8 +8,9 @@ import { VoteScreen } from './vote-screen';
 const survey = ballots.survey as Ballot;
 const options = Object.values(copy.survey.options);
 
-async function voteScreen(closed = false) {
+async function voteScreen(closed = false, myVote: Promise<string | null> = Promise.resolve(null)) {
   const fake = fakeTalkBackend();
+  fake.backend.fetchMyVote.mockReturnValue(myVote);
   const view = await render(
     <VoteScreen backend={fake.backend} deviceId="device-1" ballot={survey} closed={closed} />,
   );
@@ -17,6 +18,7 @@ async function voteScreen(closed = false) {
     view.rerender(
       <VoteScreen backend={fake.backend} deviceId="device-1" ballot={survey} closed />,
     );
+  await act(async () => {});
   return { ...fake, close };
 }
 const option = (name: string) => screen.getByRole('radio', { name });
@@ -118,5 +120,42 @@ describe('VoteScreen', () => {
     expect(screen.getByText(copy.vote.closed)).toBeOnTheScreen();
     options.forEach((label) => expect(option(label)).toBeDisabled());
     expect(screen.queryByText(/%/)).toBeNull();
+  });
+
+  describe('after a reload', () => {
+    it('shows the vote the server holds for this device', async () => {
+      const { backend } = await voteScreen(false, Promise.resolve('daily'));
+
+      expect(backend.fetchMyVote).toHaveBeenCalledWith('device-1', 'survey');
+      expect(option('Ogni giorno')).toBeChecked();
+      expect(screen.getByText(copy.vote.saved)).toBeOnTheScreen();
+    });
+
+    it('shows it on a closed phase too', async () => {
+      await voteScreen(true, Promise.resolve('never'));
+
+      expect(option('Mai')).toBeChecked();
+      expect(screen.getByText(copy.vote.saved)).toBeOnTheScreen();
+      expect(screen.getByText(copy.vote.closed)).toBeOnTheScreen();
+    });
+
+    it('leaves the options empty and votable when the read fails', async () => {
+      const { backend } = await voteScreen(false, Promise.reject(new Error('offline')));
+
+      options.forEach((label) => expect(option(label)).not.toBeChecked());
+      await vote('Mai');
+      expect(backend.castVote).toHaveBeenCalledWith('device-1', 'survey', 'never');
+    });
+
+    it('never lets a late read replace a vote cast meanwhile', async () => {
+      let answer: (choice: string | null) => void = () => undefined;
+      await voteScreen(false, new Promise((resolve) => (answer = resolve)));
+
+      await vote('Mai');
+      await act(async () => answer('daily'));
+
+      expect(option('Mai')).toBeChecked();
+      expect(option('Ogni giorno')).not.toBeChecked();
+    });
   });
 });

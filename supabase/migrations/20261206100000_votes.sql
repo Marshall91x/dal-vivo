@@ -42,6 +42,19 @@ begin
 end;
 $$;
 
+-- A phone that reloads (iOS discards background tabs) shows its vote again instead of empty
+-- options. Only the device's own vote: the device id is known to that phone alone (SPEC S3, S9).
+create function public.my_vote(device_id uuid, ballot text)
+returns text
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select v.choice from public.votes v
+  where v.ballot = my_vote.ballot and v.device_id = my_vote.device_id;
+$$;
+
 -- Votes per option of a ballot, for the big screen only (SPEC S9). Options without votes are absent.
 create function public.presenter_tally(code text, ballot text)
 returns table (choice text, votes bigint)
@@ -77,5 +90,7 @@ $$;
 -- Functions are executable by PUBLIC by default: state the intended callers explicitly.
 revoke all on function public.cast_vote(uuid, text, text) from public, anon, authenticated;
 revoke all on function public.presenter_tally(text, text) from public, anon, authenticated;
+revoke all on function public.my_vote(uuid, text) from public, anon, authenticated;
 grant execute on function public.cast_vote(uuid, text, text) to anon, authenticated;
 grant execute on function public.presenter_tally(text, text) to anon, authenticated;
+grant execute on function public.my_vote(uuid, text) to anon, authenticated;

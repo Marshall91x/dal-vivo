@@ -26,6 +26,8 @@ export type TalkBackend = {
   resetTalk: (code: string) => Promise<void>;
   // Votes (SPEC S3): the server refuses a vote unless its ballot is the open phase.
   castVote: (deviceId: string, ballot: BallotId, choice: string) => Promise<void>;
+  // The device's own vote, so a reloaded phone shows it again; null when it has not voted.
+  fetchMyVote: (deviceId: string, ballot: BallotId) => Promise<string | null>;
   // Votes per option, for the big screen only: the server refuses it without the code (SPEC S9).
   fetchTally: (code: string, ballot: BallotId) => Promise<Tally>;
 };
@@ -100,6 +102,11 @@ export function createSupabaseTalkBackend(client: SupabaseClient): TalkBackend {
     },
     castVote: async (deviceId, ballot, choice) => {
       await call('cast_vote', { device_id: deviceId, ballot, choice });
+    },
+    // Anything but a string means no vote: the server answers text or null.
+    fetchMyVote: async (deviceId, ballot) => {
+      const choice = await call('my_vote', { device_id: deviceId, ballot });
+      return typeof choice === 'string' ? choice : null;
     },
     fetchTally: async (code, ballot) => parseTally(await call('presenter_tally', { code, ballot })),
   };
