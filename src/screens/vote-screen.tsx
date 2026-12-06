@@ -100,8 +100,9 @@ function CardRow({ row: { label, value } }: { row: ReportRow }) {
       accessibilityLabel={copy.reportCard.rowSpoken(label, shown.spoken)}
       className="flex-row items-center justify-between gap-3"
     >
-      <Text className="flex-1 text-lg text-text">{label}</Text>
-      <Text className="text-2xl font-bold text-accent-alt">{shown.mark}</Text>
+      {/* At 200% a long word may break, so the mark never leaves the card. */}
+      <Text className="min-w-0 flex-1 break-words text-lg text-text">{label}</Text>
+      <Text className="shrink-0 text-2xl font-bold text-accent-alt">{shown.mark}</Text>
     </View>
   );
 }
