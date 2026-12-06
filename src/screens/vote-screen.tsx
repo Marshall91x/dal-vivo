@@ -5,8 +5,9 @@ import { copy } from '../copy';
 import type { TalkBackend } from '../talk-backend';
 import { useVote } from '../use-vote';
 
-// Share of the screen a card takes, so the next one peeks out and invites the swipe.
-const cardShare = 0.85;
+// Share of the screen a card takes. The cards sit inside the screen's padding, so at 0.85 the
+// second one was hidden; at 0.7 it peeks out about 50 px on a 390 px phone and invites the swipe.
+const cardShare = 0.7;
 // Cards stay readable on a desktop browser instead of stretching across it.
 const maxCardWidth = 420;
 
