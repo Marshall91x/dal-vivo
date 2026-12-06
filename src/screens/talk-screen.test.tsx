@@ -2,11 +2,8 @@ import { act, fireEvent, render, screen } from '@testing-library/react-native';
 
 import { copy } from '../copy';
 import { fakeTalkBackend } from '../testing/fake-talk-backend';
+import { revealSentence } from '../testing/reveal-sentence';
 import { TalkScreen } from './talk-screen';
-
-// The fixed S12 sentence, whatever numbers are configured.
-const revealSentence =
-  /^Questa app l'hanno costruita \d+ agenti in \d+(,\d+)? ore, con \d+ giri di revisione$/;
 
 describe('TalkScreen', () => {
   it('shows only a connecting indicator until the phase is known', async () => {

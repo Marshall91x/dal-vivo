@@ -17,7 +17,6 @@ export const copy = {
     waiting: 'Attesa',
     survey: 'Sondaggio',
     candidates: 'Voto candidati',
-    reveal: 'Rivelazione',
   },
   reveal:
     `Questa app l'hanno costruita ${buildStats.agents} agenti ` +

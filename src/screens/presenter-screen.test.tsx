@@ -4,15 +4,13 @@ import { renderSVG } from 'uqr';
 
 import { copy } from '../copy';
 import { fakeTalkBackend } from '../testing/fake-talk-backend';
+import { revealSentence } from '../testing/reveal-sentence';
 import brand from '../theme/brand.json';
 import { PresenterScreen } from './presenter-screen';
 
 jest.mock('uqr', () => ({ renderSVG: jest.fn(jest.requireActual('uqr').renderSVG) }));
 
 const publicUrl = 'https://dalvivo.vercel.app';
-// The fixed S12 sentence, whatever numbers are configured.
-const revealSentence =
-  /^Questa app l'hanno costruita \d+ agenti in \d+(,\d+)? ore, con \d+ giri di revisione$/;
 const onInvalidCode = jest.fn();
 
 beforeEach(() => onInvalidCode.mockClear());
