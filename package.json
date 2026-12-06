@@ -16,6 +16,7 @@
     "uqr": "^0.1.3"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.2",
     "@testing-library/react-native": "^14.1.1",
     "@types/jest": "^30.0.0",
     "@types/react": "~19.3.0",
@@ -33,13 +34,19 @@
     "lint": "expo lint",
     "typecheck": "tsc --noEmit",
     "test": "jest",
-    "export:web": "expo export --platform web"
+    "export:web": "expo export --platform web",
+    "e2e:db": "mkdir -p supabase/.temp && echo v16.4 > supabase/.temp/rest-version && supabase start",
+    "e2e": "playwright test"
   },
   "private": true,
   "jest": {
     "preset": "jest-expo",
     "moduleNameMapper": {
       "\\.css$": "<rootDir>/jest-css-stub.js"
-    }
+    },
+    "testPathIgnorePatterns": [
+      "/node_modules/",
+      "<rootDir>/e2e/"
+    ]
   }
 }

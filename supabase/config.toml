@@ -1,0 +1,34 @@
+# Local stack for the end-to-end tests only (DV-07): `npm run e2e:db`. The hosted project keeps its
+# own settings: never `supabase config push` from here. Ports moved from the 5432x defaults so that
+# the stack can run next to other local Supabase projects.
+project_id = "dal-vivo"
+
+[api]
+port = 55421
+
+[db]
+port = 55422
+shadow_port = 55420
+major_version = 17
+
+[db.pooler]
+port = 55429
+
+[db.seed]
+enabled = false
+
+# Services the app does not use.
+[studio]
+enabled = false
+
+[storage]
+enabled = false
+
+[inbucket]
+enabled = false
+
+[edge_runtime]
+enabled = false
+
+[analytics]
+enabled = false

@@ -14,6 +14,27 @@ npm run web            # server di sviluppo
 Verifiche (le stesse della GitHub Action `verify`): `npm run typecheck`, `npm run lint`,
 `npm test`, `npm run export:web`.
 
+## Test end-to-end
+
+`npm run e2e` (Playwright, SPEC S15) porta un presentatore e due telefoni simulati attraverso
+tutte le fasi, i voti e «Azzera tutto», e controlla che ogni schermata del telefono resti leggibile
+a 320×568 con il testo al 200% (come zoom della pagina, così i browser mobili applicano la
+dimensione dei caratteri di sistema): ogni parola deve stare su una riga. Gira **solo contro lo stack Supabase locale**, mai contro i dati
+del talk: l'URL e la chiave arrivano da `supabase status` e il test si rifiuta di partire se non
+sono locali; qualsiasi richiesta o connessione realtime verso `*.supabase.co` viene bloccata e fa fallire il test. L'app viene costruita in
+`dist-e2e/` con quei valori, che prevalgono sul `.env`.
+
+```bash
+npx playwright install chromium   # la prima volta
+npm run e2e:db                    # avvia lo stack locale (Docker) e applica le migrazioni
+npm run e2e
+supabase stop                     # quando hai finito
+```
+
+Lo stack usa le porte 554xx (`supabase/config.toml`), così convive con altri progetti Supabase
+locali. `e2e:db` fissa PostgREST alla v16.4: la CLI chiederebbe la stessa versione del progetto
+ospitato (v17.1), la cui immagine Docker non esiste.
+
 ## Deploy (Vercel)
 
 Il progetto Vercel `dalvivo` è collegato a questo repo (SPEC S20):
