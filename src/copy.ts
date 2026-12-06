@@ -1,8 +1,10 @@
 import brand from './theme/brand.json';
 
 // The only place for the reveal numbers (SPEC S12): written by hand with the real figures at the
-// end of construction, never computed live. Placeholders until then.
-const buildStats = { agents: 0, hours: 0, reviewRounds: 0 };
+// end of construction (DV-01 to DV-07), never computed live. Agents: sub-agents launched in the
+// session transcripts. Hours: commit sessions split at 45-minute gaps, plus 30 minutes each before
+// the first commit. Review rounds: the tables on the pull requests.
+const buildStats = { agents: 79, hours: 9.5, reviewRounds: 22 };
 
 // All user-facing Italian copy lives here (AGENTS.md §1).
 export const copy = {
