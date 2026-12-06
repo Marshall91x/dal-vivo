@@ -2,6 +2,7 @@ import { createClient, type RealtimeChannel, type SupabaseClient } from '@supaba
 
 import { loadConfig } from './config';
 import { toHex } from './device-id';
+import type { BallotId, Tally } from './ballots';
 import type { Phase } from './phase';
 
 export type TalkHandlers = {
@@ -23,6 +24,10 @@ export type TalkBackend = {
   setPhase: (code: string, from: Phase, to: Phase) => Promise<void>;
   closePhase: (code: string, from: Phase) => Promise<void>;
   resetTalk: (code: string) => Promise<void>;
+  // Votes (SPEC S3): the server refuses a vote unless its ballot is the open phase.
+  castVote: (deviceId: string, ballot: BallotId, choice: string) => Promise<void>;
+  // Votes per option, for the big screen only: the server refuses it without the code (SPEC S9).
+  fetchTally: (code: string, ballot: BallotId) => Promise<Tally>;
 };
 
 export function createSupabaseTalkBackend(client: SupabaseClient): TalkBackend {
@@ -93,7 +98,23 @@ export function createSupabaseTalkBackend(client: SupabaseClient): TalkBackend {
     resetTalk: async (code) => {
       await call('presenter_reset', { code });
     },
+    castVote: async (deviceId, ballot, choice) => {
+      await call('cast_vote', { device_id: deviceId, ballot, choice });
+    },
+    fetchTally: async (code, ballot) => parseTally(await call('presenter_tally', { code, ballot })),
   };
+}
+
+// Trust boundary: keeps only the rows shaped like the server function's (choice, votes).
+function parseTally(rows: unknown): Tally {
+  const tally: Tally = {};
+  if (!Array.isArray(rows)) return tally;
+  for (const row of rows as unknown[]) {
+    if (typeof row !== 'object' || row === null) continue;
+    const { choice, votes } = row as Record<string, unknown>;
+    if (typeof choice === 'string' && typeof votes === 'number') tally[choice] = votes;
+  }
+  return tally;
 }
 
 // Presence state is visible to every phone: publish a one-way hash, never the device id that

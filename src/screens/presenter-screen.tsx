@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Image, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { renderSVG } from 'uqr';
 
+import { ballots, type Ballot, type BallotId, type Tally } from '../ballots';
 import { copy } from '../copy';
 import { phases, type Phase } from '../phase';
 import type { TalkBackend } from '../talk-backend';
@@ -11,6 +12,8 @@ import { ConnectingScreen } from './connecting-screen';
 
 // Retry delay for a code check that failed for the network.
 const retryMs = 3000;
+// How often the big screen reads the vote count: the phones cannot read the votes, so no realtime.
+const tallyMs = 2000;
 
 type Props = {
   backend: TalkBackend;
@@ -65,6 +68,8 @@ function PresenterConsole({ backend, code, publicUrl }: Omit<Props, 'onInvalidCo
   const { phase, closed, connectedDevices, refresh } = useTalk(backend, null);
   const [askingReset, setAskingReset] = useState(false);
   const [failed, setFailed] = useState(false);
+  const ballot = phase === null ? undefined : ballots[phase];
+  const tally = useTally(backend, code, ballot?.id, closed);
   // One command at a time. Safety comes from the server, which refuses a command sent from a
   // stale phase; this only keeps the screen readable while a command is in flight.
   const [busy, setBusy] = useState(false);
@@ -109,7 +114,7 @@ function PresenterConsole({ backend, code, publicUrl }: Omit<Props, 'onInvalidCo
           <Text className="text-center text-3xl font-bold text-accent-alt">
             {new URL(publicUrl).host}
           </Text>
-          {/* Only here (S11): from DV-04 the voting phases show the vote count instead. */}
+          {/* Only here (S11): the voting phases show the vote count instead. */}
           <Text className="text-2xl text-text">
             {copy.presenter.connectedDevices(connectedDevices)}
           </Text>
@@ -120,6 +125,7 @@ function PresenterConsole({ backend, code, publicUrl }: Omit<Props, 'onInvalidCo
           {copy.phaseTitles[phase]}
         </Text>
       )}
+      {ballot && <VoteTally ballot={ballot} tally={tally} closed={closed} />}
       {closed && (
         <Text className="text-2xl font-bold text-accent-alt">{copy.presenter.closed}</Text>
       )}
@@ -171,6 +177,60 @@ function PresenterConsole({ backend, code, publicUrl }: Omit<Props, 'onInvalidCo
         {failed ? copy.presenter.commandFailed : ''}
       </Text>
     </ScrollView>
+  );
+}
+
+// Reads the tally now and every few seconds while a ballot is on screen; also right after closing,
+// so the percentages start from the final count. A failed read keeps the last count.
+function useTally(
+  backend: TalkBackend,
+  code: string,
+  ballot: BallotId | undefined,
+  closed: boolean,
+): Tally {
+  // Tagged with its ballot, so another ballot never shows these counts, even for a moment.
+  const [last, setLast] = useState<{ ballot: BallotId; tally: Tally } | null>(null);
+  useEffect(() => {
+    if (!ballot) return;
+    let active = true;
+    const read = () =>
+      backend.fetchTally(code, ballot).then(
+        (tally) => active && setLast({ ballot, tally }),
+        () => undefined,
+      );
+    void read();
+    const timer = setInterval(read, tallyMs);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [backend, code, ballot, closed]);
+  return last && last.ballot === ballot ? last.tally : {};
+}
+
+// Live count while the phase is open, the split only once it is closed (SPEC S9).
+function VoteTally({ ballot, tally, closed }: { ballot: Ballot; tally: Tally; closed: boolean }) {
+  const total = ballot.options.reduce((sum, { id }) => sum + (tally[id] ?? 0), 0);
+  return (
+    <View className="w-full max-w-3xl items-center gap-4">
+      <Text className="text-center text-3xl text-text">{ballot.question}</Text>
+      <Text className="text-4xl font-extrabold text-accent-alt">{copy.presenter.votes(total)}</Text>
+      {closed &&
+        ballot.options.map(({ id, label }) => {
+          const percent = total === 0 ? 0 : Math.round(((tally[id] ?? 0) / total) * 100);
+          return (
+            <View key={id} accessible accessibilityLabel={`${label}: ${percent}%`} className="w-full gap-1">
+              <View className="flex-row justify-between">
+                <Text className="text-2xl text-text">{label}</Text>
+                <Text className="text-2xl font-bold text-text">{percent}%</Text>
+              </View>
+              <View className="h-4 w-full rounded-full bg-surface">
+                <View className="h-4 rounded-full bg-accent" style={{ width: `${percent}%` }} />
+              </View>
+            </View>
+          );
+        })}
+    </View>
   );
 }
 

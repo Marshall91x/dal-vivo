@@ -241,6 +241,57 @@ describe('presenter commands', () => {
   });
 });
 
+describe('votes', () => {
+  const backendWith = (rpcResult: Result) => {
+    const fake = fakeClient({ data: null, error: null }, rpcResult);
+    return { fake, backend: createSupabaseTalkBackend(fake.client as unknown as SupabaseClient) };
+  };
+
+  it('casts a vote through its server function', async () => {
+    const { fake, backend } = backendWith({ data: null, error: null });
+
+    await backend.castVote('device-1', 'survey', 'daily');
+
+    expect(fake.client.rpc).toHaveBeenCalledWith('cast_vote', {
+      device_id: 'device-1',
+      ballot: 'survey',
+      choice: 'daily',
+    });
+  });
+
+  it('rethrows a refused vote so the phone can say it did not go through', async () => {
+    const error = { code: 'PT409', message: 'the ballot is not open' };
+    const { backend } = backendWith({ data: null, error });
+
+    await expect(backend.castVote('device-1', 'survey', 'daily')).rejects.toBe(error);
+  });
+
+  it('reads the tally with the code, as votes per option', async () => {
+    const { fake, backend } = backendWith({
+      data: [
+        { choice: 'daily', votes: 2 },
+        { choice: 'never', votes: 1 },
+      ],
+      error: null,
+    });
+
+    await expect(backend.fetchTally('code-1', 'survey')).resolves.toEqual({ daily: 2, never: 1 });
+    expect(fake.client.rpc).toHaveBeenCalledWith('presenter_tally', {
+      code: 'code-1',
+      ballot: 'survey',
+    });
+  });
+
+  it('drops tally rows it does not understand', async () => {
+    const { backend } = backendWith({
+      data: [{ choice: 'daily', votes: '2' }, null, { choice: 'never', votes: 1 }],
+      error: null,
+    });
+
+    await expect(backend.fetchTally('code-1', 'survey')).resolves.toEqual({ never: 1 });
+  });
+});
+
 describe('presenceKeyFor', () => {
   it('is stable for the same device and differs across devices', async () => {
     expect(await presenceKeyFor('device-1')).toBe(await presenceKeyFor('device-1'));
