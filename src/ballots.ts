@@ -3,7 +3,7 @@ import type { Phase } from './phase';
 
 // A ballot is a question with options, voted in the phase of the same name (SPEC S3). Generic, so
 // the candidates vote (DV-05) only adds its entry. Option ids match the votes migration.
-export type BallotId = 'survey' | 'candidates';
+export type BallotId = Extract<Phase, 'survey' | 'candidates'>;
 
 export type Ballot = {
   id: BallotId;

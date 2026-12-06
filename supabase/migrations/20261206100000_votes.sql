@@ -18,6 +18,8 @@ alter table public.votes enable row level security;
 revoke all on public.votes from public, anon, authenticated;
 
 -- Accepted only on the ballot of the current phase while it is open (SPEC S3).
+-- shortcut: anyone with the publishable key can script votes under random device ids; accepted
+-- like incognito double votes (S3) for an anonymous talk poll, add a per-IP limit if it is abused.
 -- SQLSTATE PT409 makes PostgREST answer 409 Conflict.
 create function public.cast_vote(device_id uuid, ballot text, choice text)
 returns void

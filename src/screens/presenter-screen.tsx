@@ -219,7 +219,7 @@ function VoteTally({ ballot, tally, closed }: { ballot: Ballot; tally: Tally; cl
         ballot.options.map(({ id, label }) => {
           const percent = total === 0 ? 0 : Math.round(((tally[id] ?? 0) / total) * 100);
           return (
-            <View key={id} accessible accessibilityLabel={`${label}: ${percent}%`} className="w-full gap-1">
+            <View key={id} accessible accessibilityLabel={copy.presenter.optionShare(label, percent)} className="w-full gap-1">
               <View className="flex-row justify-between">
                 <Text className="text-2xl text-text">{label}</Text>
                 <Text className="text-2xl font-bold text-text">{percent}%</Text>

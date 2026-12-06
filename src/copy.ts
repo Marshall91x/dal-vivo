@@ -38,6 +38,7 @@ export const copy = {
       count === 1 ? '1 persona collegata' : `${count} persone collegate`,
     closed: 'Fase chiusa',
     votes: (count: number) => (count === 1 ? '1 voto' : `${count} voti`),
+    optionShare: (label: string, percent: number) => `${label}: ${percent}%`,
     previous: 'Fase precedente',
     next: 'Fase successiva',
     close: 'Chiudi fase',

@@ -15,7 +15,7 @@ type Props = {
 
 // One question per screen, large options; the phone never shows results (SPEC S6, S9).
 export function VoteScreen({ backend, deviceId, ballot, closed }: Props) {
-  const { choice, status, vote } = useVote(backend, deviceId, ballot.id);
+  const { saved, status, vote } = useVote(backend, deviceId, ballot.id);
   const messages = [
     status === 'saved' && copy.vote.saved,
     status === 'failed' && copy.vote.failed,
@@ -30,14 +30,16 @@ export function VoteScreen({ backend, deviceId, ballot, closed }: Props) {
       <Text accessibilityRole="header" className="mb-2 text-center text-3xl font-extrabold text-text">
         {ballot.question}
       </Text>
+      {/* A radio group: web screen readers announce «checked», they ignore «selected» on buttons. */}
+      <View accessibilityRole="radiogroup" accessibilityLabel={ballot.question} className="gap-4">
       {ballot.options.map(({ id, label }) => {
-        const selected = choice === id;
+        const selected = saved === id;
         const disabled = closed || status === 'sending';
         return (
           <Pressable
             key={id}
-            accessibilityRole="button"
-            accessibilityState={{ selected, disabled }}
+            accessibilityRole="radio"
+            aria-checked={selected}
             disabled={disabled}
             onPress={() => vote(id)}
             className={`min-h-16 justify-center rounded-2xl border-2 px-5 py-4 ${selected ? 'border-accent bg-accent' : 'border-border bg-surface'} ${disabled ? 'opacity-60' : ''}`}
@@ -46,6 +48,7 @@ export function VoteScreen({ backend, deviceId, ballot, closed }: Props) {
           </Pressable>
         );
       })}
+      </View>
       {/* Always mounted: screen readers skip a live region inserted together with its text. */}
       <View testID="vote-status" accessibilityLiveRegion="polite" className="gap-1">
         {messages.map((m) => (
