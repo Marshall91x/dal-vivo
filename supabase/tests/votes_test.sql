@@ -2,7 +2,7 @@
 -- Anonymous votes (SPEC S3, S4, S9): one per device and ballot, changeable while the phase is open,
 -- counted only for the presenter.
 begin;
-select plan(24);
+select plan(29);
 
 insert into private.presenter_code (code_hash) values (sha256(convert_to('test-code', 'UTF8')));
 
@@ -52,6 +52,10 @@ select throws_ok(
   '23514', null, 'refuses an option that is not on the ballot'
 );
 select throws_ok(
+  $$select public.cast_vote('00000000-0000-4000-8000-000000000004', 'survey', 'candidate_1')$$,
+  '23514', null, 'refuses a candidate on the survey'
+);
+select throws_ok(
   $$select public.cast_vote(null, 'survey', 'daily')$$,
   '23502', null, 'refuses a vote without a device id'
 );
@@ -72,6 +76,22 @@ select throws_ok(
 select is(
   (select sum(votes) from public.presenter_tally('test-code', 'survey')),
   3::numeric, 'the closed tally keeps the votes cast while open'
+);
+
+-- The candidates vote (SPEC S10) reuses the same table and functions with its own two options.
+select public.presenter_set_phase('test-code', 'survey', 'candidates');
+select lives_ok(
+  $$select public.cast_vote('00000000-0000-4000-8000-000000000001', 'candidates', 'candidate_2')$$,
+  'accepts a vote for a candidate'
+);
+select throws_ok(
+  $$select public.cast_vote('00000000-0000-4000-8000-000000000002', 'candidates', 'daily')$$,
+  '23514', null, 'refuses a survey option on the candidates ballot'
+);
+select results_eq(
+  $$select choice, votes from public.presenter_tally('test-code', 'candidates')$$,
+  $$values ('candidate_2'::text, 1::bigint)$$,
+  'counts the candidates ballot apart from the survey'
 );
 
 -- Results only on the big screen (SPEC S9): phones can neither read the votes nor count them.
@@ -99,6 +119,10 @@ select is(
 select is(
   public.my_vote('00000000-0000-4000-8000-000000000001', 'survey'), null,
   'after a reset a device reads back no vote'
+);
+select is(
+  public.my_vote('00000000-0000-4000-8000-000000000001', 'candidates'), null,
+  'reset deletes the candidates votes too'
 );
 reset role;
 

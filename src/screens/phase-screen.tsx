@@ -4,7 +4,7 @@ type Props = {
   title: string;
 };
 
-// Placeholder for the phases whose screens arrive with DV-05 and DV-06.
+// Placeholder for the reveal phase, whose screen arrives with DV-06.
 export function PhaseScreen({ title }: Props) {
   return (
     <ScrollView

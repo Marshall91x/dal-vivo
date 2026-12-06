@@ -158,4 +158,47 @@ describe('VoteScreen', () => {
       expect(option('Ogni giorno')).not.toBeChecked();
     });
   });
+
+  describe('on the candidates ballot', () => {
+    const candidates = ballots.candidates as Ballot;
+    const { yes, no } = copy.candidates;
+    const row = (label: string, value: string) =>
+      screen.getAllByLabelText(copy.candidates.rowSpoken(label, value));
+
+    async function candidatesScreen() {
+      const fake = fakeTalkBackend();
+      await render(
+        <VoteScreen backend={fake.backend} deviceId="device-1" ballot={candidates} closed={false} />,
+      );
+      await act(async () => {});
+      return fake;
+    }
+
+    it('shows one card per candidate with the six rows of the report card, spoken as words', async () => {
+      await candidatesScreen();
+
+      expect(screen.getByRole('header', { name: 'Chi assumereste?' })).toBeOnTheScreen();
+      expect(screen.getAllByRole('radio')).toHaveLength(2);
+      expect(option('Candidato 1')).toBeOnTheScreen();
+      expect(option('Candidato 2')).toBeOnTheScreen();
+      expect(row('Il login funziona', yes.spoken)).toHaveLength(2);
+      expect(row("La chiave d'accesso è cifrata e protetta", no.spoken)).toHaveLength(1);
+      expect(row("La chiave d'accesso è cifrata e protetta", yes.spoken)).toHaveLength(1);
+      expect(row('Test automatici', '4')).toHaveLength(1);
+      expect(row('Test automatici', '20')).toHaveLength(1);
+      expect(screen.getAllByText(yes.mark)).toHaveLength(6);
+      expect(screen.getAllByText(no.mark)).toHaveLength(4);
+    });
+
+    it('votes a candidate through the same mechanism as the survey', async () => {
+      const { backend } = await candidatesScreen();
+
+      await vote('Candidato 2');
+
+      expect(backend.castVote).toHaveBeenCalledWith('device-1', 'candidates', 'candidate_2');
+      expect(option('Candidato 2')).toBeChecked();
+      expect(option('Candidato 1')).not.toBeChecked();
+      expect(screen.getByText(copy.vote.saved)).toBeOnTheScreen();
+    });
+  });
 });

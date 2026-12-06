@@ -1,18 +1,23 @@
 import { copy } from './copy';
 import type { Phase } from './phase';
 
-// A ballot is a question with options, voted in the phase of the same name (SPEC S3). Generic, so
-// the candidates vote (DV-05) only adds its entry. Option ids match the votes migration.
+// A ballot is a question with options, voted in the phase of the same name (SPEC S3). Generic:
+// survey and candidates share it, and an option may carry a report card (SPEC S10). Option ids
+// match the votes migration.
 export type BallotId = Extract<Phase, 'survey' | 'candidates'>;
+
+export type ReportRow = { label: string; value: boolean | number };
 
 export type Ballot = {
   id: BallotId;
   question: string;
-  options: readonly { id: string; label: string }[];
+  options: readonly { id: string; label: string; card?: readonly ReportRow[] }[];
 };
 
 // Votes per option id; options without votes may be missing.
 export type Tally = Partial<Record<string, number>>;
+
+const { candidates } = copy;
 
 // Keyed by phase: the phases without an entry take no votes.
 export const ballots: Partial<Record<Phase, Ballot>> = {
@@ -20,5 +25,14 @@ export const ballots: Partial<Record<Phase, Ballot>> = {
     id: 'survey',
     question: copy.survey.question,
     options: Object.entries(copy.survey.options).map(([id, label]) => ({ id, label })),
+  },
+  candidates: {
+    id: 'candidates',
+    question: candidates.question,
+    options: (Object.keys(candidates.options) as (keyof typeof candidates.options)[]).map((id) => ({
+      id,
+      label: candidates.options[id],
+      card: candidates.reportCard.map(({ label, values }) => ({ label, value: values[id] })),
+    })),
   },
 };
