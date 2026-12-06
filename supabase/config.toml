@@ -1,6 +1,6 @@
-# Local stack for the end-to-end tests only (DV-07): `supabase start`. The talk runs on the hosted
-# project, which ignores this file. Ports moved from the 5432x defaults so that the stack can run
-# next to other local Supabase projects.
+# Local stack for the end-to-end tests only (DV-07): `npm run e2e:db`. The hosted project keeps its
+# own settings: never `supabase config push` from here. Ports moved from the 5432x defaults so that
+# the stack can run next to other local Supabase projects.
 project_id = "dal-vivo"
 
 [api]
