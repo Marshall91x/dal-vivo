@@ -161,9 +161,9 @@ describe('VoteScreen', () => {
 
   describe('on the candidates ballot', () => {
     const candidates = ballots.candidates as Ballot;
-    const { yes, no } = copy.candidates;
+    const { yes, no } = copy.reportCard;
     const row = (label: string, value: string) =>
-      screen.getAllByLabelText(copy.candidates.rowSpoken(label, value));
+      screen.getAllByLabelText(copy.reportCard.rowSpoken(label, value));
 
     async function candidatesScreen() {
       const fake = fakeTalkBackend();
@@ -177,7 +177,7 @@ describe('VoteScreen', () => {
     it('shows one card per candidate with the six rows of the report card, spoken as words', async () => {
       await candidatesScreen();
 
-      expect(screen.getByRole('header', { name: 'Chi assumereste?' })).toBeOnTheScreen();
+      expect(screen.getByRole('header', { name: copy.candidates.question })).toBeOnTheScreen();
       expect(screen.getAllByRole('radio')).toHaveLength(2);
       expect(option('Candidato 1')).toBeOnTheScreen();
       expect(option('Candidato 2')).toBeOnTheScreen();

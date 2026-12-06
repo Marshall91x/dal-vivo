@@ -53,6 +53,9 @@ export const copy = {
       },
       { label: 'Test automatici', values: { candidate_1: 4, candidate_2: 20 } },
     ],
+  },
+  // Any report card line; ✓ and ✗ are spoken as words, screen readers read symbol names.
+  reportCard: {
     yes: { mark: '✓', spoken: 'sì' },
     no: { mark: '✗', spoken: 'no' },
     rowSpoken: (label: string, value: string) => `${label}: ${value}`,

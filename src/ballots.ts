@@ -17,8 +17,6 @@ export type Ballot = {
 // Votes per option id; options without votes may be missing.
 export type Tally = Partial<Record<string, number>>;
 
-const { candidates } = copy;
-
 // Keyed by phase: the phases without an entry take no votes.
 export const ballots: Partial<Record<Phase, Ballot>> = {
   survey: {
@@ -28,11 +26,13 @@ export const ballots: Partial<Record<Phase, Ballot>> = {
   },
   candidates: {
     id: 'candidates',
-    question: candidates.question,
-    options: (Object.keys(candidates.options) as (keyof typeof candidates.options)[]).map((id) => ({
-      id,
-      label: candidates.options[id],
-      card: candidates.reportCard.map(({ label, values }) => ({ label, value: values[id] })),
-    })),
+    question: copy.candidates.question,
+    options: (Object.keys(copy.candidates.options) as (keyof typeof copy.candidates.options)[]).map(
+      (id) => ({
+        id,
+        label: copy.candidates.options[id],
+        card: copy.candidates.reportCard.map(({ label, values }) => ({ label, value: values[id] })),
+      }),
+    ),
   },
 };

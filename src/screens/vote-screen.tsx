@@ -5,6 +5,8 @@ import { copy } from '../copy';
 import type { TalkBackend } from '../talk-backend';
 import { useVote } from '../use-vote';
 
+// Share of the screen a card takes, so the next one peeks out and invites the swipe.
+const cardShare = 0.85;
 // Cards stay readable on a desktop browser instead of stretching across it.
 const maxCardWidth = 420;
 
@@ -25,8 +27,8 @@ export function VoteScreen({ backend, deviceId, ballot, closed }: Props) {
     closed && copy.vote.closed,
   ].filter((m) => m !== false);
   const { width } = useWindowDimensions();
-  const hasCards = ballot.options.some((o) => o.card);
-  const cardWidth = Math.min(width * 0.85, maxCardWidth);
+  const hasCards = ballot.options.every((o) => o.card);
+  const cardWidth = Math.min(width * cardShare, maxCardWidth);
 
   const option = (id: string, label: string) => {
     const selected = saved === id;
@@ -56,8 +58,9 @@ export function VoteScreen({ backend, deviceId, ballot, closed }: Props) {
       {/* A radio group: web screen readers announce «checked», they ignore «selected» on buttons. */}
       <View accessibilityRole="radiogroup" accessibilityLabel={ballot.question} className="gap-4">
         {hasCards ? (
-          // Cards side by side, the next one peeking out, swiped sideways (SPEC S10).
-          <ScrollView horizontal contentContainerClassName="gap-4">
+          // Cards side by side, swiped sideways one at a time (SPEC S10). On the web, paging is
+          // CSS scroll snapping on each card.
+          <ScrollView horizontal pagingEnabled contentContainerClassName="gap-4">
             {ballot.options.map(({ id, label, card }) => (
               <View
                 key={id}
@@ -85,19 +88,19 @@ export function VoteScreen({ backend, deviceId, ballot, closed }: Props) {
   );
 }
 
-// One report card line. Spoken as words: screen readers would read ✓ and ✗ as symbol names.
+// One report card line, spoken as words.
 function CardRow({ row: { label, value } }: { row: ReportRow }) {
-  const { yes, no } = copy.candidates;
-  const mark = typeof value === 'number' ? String(value) : value ? yes.mark : no.mark;
-  const spoken = typeof value === 'number' ? String(value) : value ? yes.spoken : no.spoken;
+  const { yes, no } = copy.reportCard;
+  const shown =
+    typeof value === 'number' ? { mark: String(value), spoken: String(value) } : value ? yes : no;
   return (
     <View
       accessible
-      accessibilityLabel={copy.candidates.rowSpoken(label, spoken)}
+      accessibilityLabel={copy.reportCard.rowSpoken(label, shown.spoken)}
       className="flex-row items-center justify-between gap-3"
     >
       <Text className="flex-1 text-lg text-text">{label}</Text>
-      <Text className="text-2xl font-bold text-accent-alt">{mark}</Text>
+      <Text className="text-2xl font-bold text-accent-alt">{shown.mark}</Text>
     </View>
   );
 }
