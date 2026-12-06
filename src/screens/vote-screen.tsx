@@ -10,6 +10,8 @@ import { useVote } from '../use-vote';
 const cardShare = 0.7;
 // Cards stay readable on a desktop browser instead of stretching across it.
 const maxCardWidth = 420;
+// Below this a side-by-side card is too narrow to read (200% zoom on a phone): stack them instead.
+const minCardWidth = 220;
 
 type Props = {
   backend: TalkBackend;
@@ -30,6 +32,21 @@ export function VoteScreen({ backend, deviceId, ballot, closed }: Props) {
   const { width } = useWindowDimensions();
   const hasCards = ballot.options.every((o) => o.card);
   const cardWidth = Math.min(width * cardShare, maxCardWidth);
+  const sideBySide = cardWidth >= minCardWidth;
+
+  const card = (
+    { id, label, card: rows }: Ballot['options'][number],
+    style?: { width: number },
+  ) => (
+    <View
+      key={id}
+      style={style}
+      className={`gap-3 rounded-2xl border-2 bg-surface p-5 ${saved === id ? 'border-accent' : 'border-border'}`}
+    >
+      {rows?.map((row) => <CardRow key={row.label} row={row} />)}
+      {option(id, label)}
+    </View>
+  );
 
   const option = (id: string, label: string) => {
     const selected = saved === id;
@@ -59,20 +76,20 @@ export function VoteScreen({ backend, deviceId, ballot, closed }: Props) {
       {/* A radio group: web screen readers announce «checked», they ignore «selected» on buttons. */}
       <View accessibilityRole="radiogroup" accessibilityLabel={ballot.question} className="gap-4">
         {hasCards ? (
-          // Cards side by side, swiped sideways one at a time (SPEC S10). On the web, paging is
-          // CSS scroll snapping on each card.
-          <ScrollView horizontal pagingEnabled contentContainerClassName="gap-4">
-            {ballot.options.map(({ id, label, card }) => (
-              <View
-                key={id}
-                style={{ width: cardWidth }}
-                className={`gap-3 rounded-2xl border-2 bg-surface p-5 ${saved === id ? 'border-accent' : 'border-border'}`}
-              >
-                {card?.map((row) => <CardRow key={row.label} row={row} />)}
-                {option(id, label)}
-              </View>
-            ))}
-          </ScrollView>
+          sideBySide ? (
+            // Side by side, swiped one at a time (SPEC S10). On the web, paging is CSS scroll
+            // snapping on each card.
+            <ScrollView
+              testID="swipe-cards"
+              horizontal
+              pagingEnabled
+              contentContainerClassName="gap-4"
+            >
+              {ballot.options.map((o) => card(o, { width: cardWidth }))}
+            </ScrollView>
+          ) : (
+            ballot.options.map((o) => card(o))
+          )
         ) : (
           ballot.options.map(({ id, label }) => option(id, label))
         )}

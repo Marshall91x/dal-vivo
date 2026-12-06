@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { Dimensions } from 'react-native';
 
 import { ballots, type Ballot } from '../ballots';
 import { copy } from '../copy';
@@ -188,6 +189,26 @@ describe('VoteScreen', () => {
       expect(row('Test automatici', '20')).toHaveLength(1);
       expect(screen.getAllByText(yes.mark)).toHaveLength(6);
       expect(screen.getAllByText(no.mark)).toHaveLength(4);
+    });
+
+    const onScreenWidth = async (width: number) => {
+      jest.spyOn(Dimensions, 'get').mockReturnValue({ width, height: 844, scale: 1, fontScale: 1 });
+      await candidatesScreen();
+    };
+    afterEach(() => jest.restoreAllMocks());
+
+    it('puts the cards side by side on a phone, the second one peeking out', async () => {
+      await onScreenWidth(390);
+
+      expect(screen.getByTestId('swipe-cards')).toHaveProp('horizontal', true);
+      expect(option('Candidato 1').parent).toHaveStyle({ width: 273 });
+    });
+
+    it('stacks the cards full width when the text is zoomed to 200%', async () => {
+      await onScreenWidth(195);
+
+      expect(screen.queryByTestId('swipe-cards')).toBeNull();
+      expect(option('Candidato 1').parent).not.toHaveStyle({ width: 136.5 });
     });
 
     it('votes a candidate through the same mechanism as the survey', async () => {
