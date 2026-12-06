@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 
 import { copy } from '../copy';
 import { fakeTalkBackend } from '../testing/fake-talk-backend';
@@ -25,7 +25,6 @@ describe('TalkScreen', () => {
   });
 
   it.each([
-    ['survey', copy.phaseTitles.survey],
     ['candidates', copy.phaseTitles.candidates],
     ['reveal', copy.phaseTitles.reveal],
   ])('shows the %s screen when the presenter opens it', async (phase, title) => {
@@ -45,5 +44,18 @@ describe('TalkScreen', () => {
     await act(async () => live().onPhaseRow({ phase: 'waiting', revision: 4, closed: false }));
 
     expect(screen.getByRole('header', { name: copy.waiting.title })).toBeOnTheScreen();
+  });
+
+  it('shows the survey vote, and tells it when the presenter closes the phase', async () => {
+    const { backend, live } = fakeTalkBackend([{ phase: 'survey', revision: 1, closed: false }]);
+    await render(<TalkScreen backend={backend} deviceId="device-1" />);
+    await act(async () => {});
+    expect(screen.getByRole('header', { name: copy.survey.question })).toBeOnTheScreen();
+
+    await act(async () => fireEvent.press(screen.getByRole('radio', { name: 'Mai' })));
+    await act(async () => live().onPhaseRow({ phase: 'survey', revision: 2, closed: true }));
+
+    expect(backend.castVote).toHaveBeenCalledWith('device-1', 'survey', 'never');
+    expect(screen.getByText(copy.vote.closed)).toBeOnTheScreen();
   });
 });

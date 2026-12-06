@@ -8,12 +8,28 @@ export const copy = {
     privacy: 'Voti anonimi, cancellati dopo il talk',
   },
   connecting: 'Collegamento in corso',
-  // Phase titles; each phase gets its full screen in DV-04, DV-05 and DV-06.
+  // Phase titles, shown on the big screen and on phones until DV-05 and DV-06 add their screens.
   phaseTitles: {
     waiting: 'Attesa',
     survey: 'Sondaggio',
     candidates: 'Chi assumereste?',
     reveal: 'Rivelazione',
+  },
+  // Survey (SPEC S5); option keys match the votes migration.
+  survey: {
+    question: "Quanto usi l'AI nel tuo lavoro?",
+    options: {
+      never: 'Mai',
+      sometimes: 'Qualche volta',
+      daily: 'Ogni giorno',
+      cant_live_without: 'Non posso più farne a meno',
+    },
+  },
+  // Phones never see results, only the fate of their own vote (SPEC S9).
+  vote: {
+    saved: 'Voto registrato ✓',
+    failed: 'Voto non registrato, riprova',
+    closed: 'Votazione chiusa',
   },
   // Presenter view on the big screen (SPEC S2, S4, S11).
   presenter: {
@@ -21,6 +37,8 @@ export const copy = {
     connectedDevices: (count: number) =>
       count === 1 ? '1 persona collegata' : `${count} persone collegate`,
     closed: 'Fase chiusa',
+    votes: (count: number) => (count === 1 ? '1 voto' : `${count} voti`),
+    optionShare: (label: string, percent: number) => `${label}: ${percent}%`,
     previous: 'Fase precedente',
     next: 'Fase successiva',
     close: 'Chiudi fase',

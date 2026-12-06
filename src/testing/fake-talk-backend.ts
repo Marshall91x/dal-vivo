@@ -1,3 +1,4 @@
+import type { BallotId, Tally } from '../ballots';
 import type { Phase } from '../phase';
 import type { TalkBackend, TalkHandlers } from '../talk-backend';
 
@@ -16,6 +17,11 @@ export function fakeTalkBackend(rows: unknown[] = []) {
     setPhase: jest.fn((_code: string, _from: Phase, _to: Phase) => Promise.resolve()),
     closePhase: jest.fn((_code: string, _from: Phase) => Promise.resolve()),
     resetTalk: jest.fn((_code: string) => Promise.resolve()),
+    castVote: jest.fn((_deviceId: string, _ballot: BallotId, _choice: string) => Promise.resolve()),
+    fetchMyVote: jest.fn(
+      (_deviceId: string, _ballot: BallotId): Promise<string | null> => Promise.resolve(null),
+    ),
+    fetchTally: jest.fn((_code: string, _ballot: BallotId): Promise<Tally> => Promise.resolve({})),
   } satisfies TalkBackend;
   const live = () => {
     if (!handlers) throw new Error('not connected');

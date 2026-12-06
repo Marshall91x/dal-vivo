@@ -259,6 +259,130 @@ describe('PresenterScreen', () => {
     });
   });
 
+  describe('vote count', () => {
+    it('shows how many votes have arrived, never the split while the phase is open', async () => {
+      const { backend } = fakeTalkBackend([{ phase: 'survey', revision: 1, closed: false }]);
+      backend.fetchTally.mockResolvedValue({ daily: 2, sometimes: 1 });
+      await render(
+        <PresenterScreen
+          backend={backend}
+          code="code-1"
+          publicUrl={publicUrl}
+          onInvalidCode={onInvalidCode}
+        />,
+      );
+      await act(async () => {});
+
+      expect(backend.fetchTally).toHaveBeenCalledWith('code-1', 'survey');
+      expect(screen.getByText(copy.survey.question)).toBeOnTheScreen();
+      expect(screen.getByText(copy.presenter.votes(3))).toBeOnTheScreen();
+      expect(screen.queryByText(/%/)).toBeNull();
+    });
+
+    it('updates the count live while votes arrive', async () => {
+      jest.useFakeTimers();
+      try {
+        const { backend } = fakeTalkBackend([{ phase: 'survey', revision: 1, closed: false }]);
+        backend.fetchTally.mockResolvedValueOnce({ daily: 1 }).mockResolvedValue({ daily: 1, never: 4 });
+        await render(
+          <PresenterScreen
+            backend={backend}
+            code="code-1"
+            publicUrl={publicUrl}
+            onInvalidCode={onInvalidCode}
+          />,
+        );
+        await act(async () => {});
+        expect(screen.getByText(copy.presenter.votes(1))).toBeOnTheScreen();
+
+        await act(async () => jest.advanceTimersByTime(2000));
+
+        expect(screen.getByText(copy.presenter.votes(5))).toBeOnTheScreen();
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('keeps the last count when a read fails', async () => {
+      jest.useFakeTimers();
+      try {
+        const { backend } = fakeTalkBackend([{ phase: 'survey', revision: 1, closed: false }]);
+        backend.fetchTally
+          .mockResolvedValueOnce({ daily: 2 })
+          .mockRejectedValueOnce(new Error('offline'))
+          .mockResolvedValue({ daily: 3 });
+        await render(
+          <PresenterScreen
+            backend={backend}
+            code="code-1"
+            publicUrl={publicUrl}
+            onInvalidCode={onInvalidCode}
+          />,
+        );
+        await act(async () => {});
+
+        await act(async () => jest.advanceTimersByTime(2000));
+        expect(screen.getByText(copy.presenter.votes(2))).toBeOnTheScreen();
+
+        await act(async () => jest.advanceTimersByTime(2000));
+        expect(screen.getByText(copy.presenter.votes(3))).toBeOnTheScreen();
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('shows the percentage of every option once the phase is closed', async () => {
+      const { backend, live } = await presenter({ phase: 'survey', revision: 1, closed: false });
+      backend.fetchTally.mockResolvedValue({ daily: 2, sometimes: 1 });
+
+      await act(async () => live().onPhaseRow({ phase: 'survey', revision: 2, closed: true }));
+
+      expect(screen.getByLabelText('Ogni giorno: 67%')).toBeOnTheScreen();
+      expect(screen.getByLabelText('Qualche volta: 33%')).toBeOnTheScreen();
+      expect(screen.getByLabelText('Mai: 0%')).toBeOnTheScreen();
+      expect(screen.getByLabelText('Non posso più farne a meno: 0%')).toBeOnTheScreen();
+      expect(screen.getByText(copy.presenter.votes(3))).toBeOnTheScreen();
+    });
+
+    it('shows zero percent everywhere when nobody voted', async () => {
+      await presenter({ phase: 'survey', revision: 1, closed: true });
+
+      expect(screen.getByLabelText('Mai: 0%')).toBeOnTheScreen();
+      expect(screen.getByText(copy.presenter.votes(0))).toBeOnTheScreen();
+    });
+
+    it.each(['waiting', 'reveal'])('reads no tally in the %s phase', async (phase) => {
+      const { backend } = await presenter({ phase, revision: 1, closed: false });
+
+      expect(backend.fetchTally).not.toHaveBeenCalled();
+      expect(screen.queryByText(copy.presenter.votes(0))).toBeNull();
+    });
+
+    it('stops reading the tally once the talk leaves the vote', async () => {
+      jest.useFakeTimers();
+      try {
+        const { backend, live } = fakeTalkBackend([{ phase: 'survey', revision: 1, closed: false }]);
+        await render(
+          <PresenterScreen
+            backend={backend}
+            code="code-1"
+            publicUrl={publicUrl}
+            onInvalidCode={onInvalidCode}
+          />,
+        );
+        await act(async () => {});
+        await act(async () => live().onPhaseRow({ phase: 'waiting', revision: 2, closed: false }));
+        backend.fetchTally.mockClear();
+
+        await act(async () => jest.advanceTimersByTime(10000));
+
+        expect(backend.fetchTally).not.toHaveBeenCalled();
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+  });
+
   it('has no phase after the reveal, which cannot be closed', async () => {
     await presenter({ phase: 'reveal', revision: 4, closed: false });
 
