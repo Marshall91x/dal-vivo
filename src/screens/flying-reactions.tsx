@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Animated, Text, View } from "react-native";
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Animated, Text, View } from 'react-native';
 
-import type { Reaction } from "../reactions";
+import type { Reaction } from '../reactions';
 
 const flightMs = 3000;
 
@@ -15,10 +15,7 @@ export function useFlyingReactions() {
   const add = useCallback((emoji: Reaction) => {
     const id = next.current++;
     setFlights((all) => [...all, { id, emoji, left: Math.random() * 60 }]);
-    setTimeout(
-      () => setFlights((all) => all.filter((f) => f.id !== id)),
-      flightMs,
-    );
+    setTimeout(() => setFlights((all) => all.filter((f) => f.id !== id)), flightMs);
   }, []);
   const overlay = (
     <View
@@ -47,7 +44,7 @@ function Flying({ flight }: { flight: Flight }) {
   return (
     <Animated.View
       style={{
-        position: "absolute",
+        position: 'absolute',
         bottom: 0,
         left: flight.left,
         opacity: progress.interpolate({

@@ -1,7 +1,7 @@
-import { ActivityIndicator, View } from "react-native";
+import { ActivityIndicator, View } from 'react-native';
 
-import { copy } from "../copy";
-import brand from "../theme/brand.json";
+import { copy } from '../copy';
+import brand from '../theme/brand.json';
 
 // Until the state is known: a phone opened mid-talk must not claim the talk is about to start.
 export function ConnectingScreen() {

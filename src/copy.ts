@@ -1,4 +1,4 @@
-import brand from "./theme/brand.json";
+import brand from './theme/brand.json';
 
 // The only place for the reveal numbers (SPEC S12): written by hand with the real figures at the
 // end of construction (DV-01 to DV-07), never computed live. Agents: sub-agents launched in the
@@ -10,43 +10,40 @@ const buildStats = { agents: 79, hours: 9.5, reviewRounds: 22 };
 export const copy = {
   appName: brand.name,
   waiting: {
-    title: "Il talk sta per iniziare",
-    privacy: "Voti anonimi, cancellati dopo il talk",
+    title: 'Il talk sta per iniziare',
+    privacy: 'Voti anonimi, cancellati dopo il talk',
   },
-  connecting: "Collegamento in corso",
+  connecting: 'Collegamento in corso',
   // Phase titles, shown on the presenter's big screen.
   phaseTitles: {
-    waiting: "Attesa",
-    survey: "Sondaggio",
-    candidates: "Voto candidati",
+    waiting: 'Attesa',
+    survey: 'Sondaggio',
+    candidates: 'Voto candidati',
   },
   reveal:
     `Questa app l'hanno costruita ${buildStats.agents} agenti ` +
-    `in ${buildStats.hours.toLocaleString("it-IT")} ore, ` +
+    `in ${buildStats.hours.toLocaleString('it-IT')} ore, ` +
     `con ${buildStats.reviewRounds} giri di revisione`,
   // Survey (SPEC S5); option keys match the votes migration.
   survey: {
     question: "Quanto usi l'AI nel tuo lavoro?",
     options: {
-      never: "Mai",
-      sometimes: "Qualche volta",
-      daily: "Ogni giorno",
-      cant_live_without: "Non posso più farne a meno",
+      never: 'Mai',
+      sometimes: 'Qualche volta',
+      daily: 'Ogni giorno',
+      cant_live_without: 'Non posso più farne a meno',
     },
   },
   // Candidates vote (SPEC S10): the report card of the 27/11 experiment, values per option key.
   // Option keys match the votes migration.
   candidates: {
-    question: "Chi assumereste?",
+    question: 'Chi assumereste?',
     options: {
-      candidate_1: "Candidato 1",
-      candidate_2: "Candidato 2",
+      candidate_1: 'Candidato 1',
+      candidate_2: 'Candidato 2',
     },
     reportCard: [
-      {
-        label: "Il login funziona",
-        values: { candidate_1: true, candidate_2: true },
-      },
+      { label: 'Il login funziona', values: { candidate_1: true, candidate_2: true } },
       {
         label: "Usa le librerie e lo stile dell'azienda",
         values: { candidate_1: false, candidate_2: true },
@@ -60,50 +57,49 @@ export const copy = {
         values: { candidate_1: false, candidate_2: true },
       },
       {
-        label: "I testi si cambiano senza toccare il codice",
+        label: 'I testi si cambiano senza toccare il codice',
         values: { candidate_1: false, candidate_2: true },
       },
-      { label: "Test automatici", values: { candidate_1: 4, candidate_2: 20 } },
+      { label: 'Test automatici', values: { candidate_1: 4, candidate_2: 20 } },
     ],
   },
   // Any report card line; ✓ and ✗ are spoken as words, screen readers read symbol names.
   reportCard: {
-    yes: { mark: "✓", spoken: "sì" },
-    no: { mark: "✗", spoken: "no" },
+    yes: { mark: '✓', spoken: 'sì' },
+    no: { mark: '✗', spoken: 'no' },
     rowSpoken: (label: string, value: string) => `${label}: ${value}`,
   },
   // Phones never see results, only the fate of their own vote (SPEC S9).
   vote: {
-    saved: "Voto registrato ✓",
-    failed: "Voto non registrato, riprova",
-    closed: "Votazione chiusa",
+    saved: 'Voto registrato ✓',
+    failed: 'Voto non registrato, riprova',
+    closed: 'Votazione chiusa',
   },
   // Presenter view on the big screen (SPEC S2, S4, S11).
   presenter: {
-    scanHint: "Inquadra il QR per partecipare",
+    scanHint: 'Inquadra il QR per partecipare',
     connectedDevices: (count: number) =>
-      count === 1 ? "1 persona collegata" : `${count} persone collegate`,
-    closed: "Fase chiusa",
-    votes: (count: number) => (count === 1 ? "1 voto" : `${count} voti`),
+      count === 1 ? '1 persona collegata' : `${count} persone collegate`,
+    closed: 'Fase chiusa',
+    votes: (count: number) => (count === 1 ? '1 voto' : `${count} voti`),
     optionShare: (label: string, percent: number) => `${label}: ${percent}%`,
-    previous: "Fase precedente",
-    next: "Fase successiva",
-    close: "Chiudi fase",
-    reset: "Azzera tutto",
-    resetQuestion:
-      "Azzerare tutto? I voti vengono cancellati e tutti tornano in attesa.",
-    resetConfirm: "Sì, azzera",
-    resetCancel: "Annulla",
-    invalidLink: "Link presentatore non valido",
-    commandFailed: "Comando non riuscito, riprova",
+    previous: 'Fase precedente',
+    next: 'Fase successiva',
+    close: 'Chiudi fase',
+    reset: 'Azzera tutto',
+    resetQuestion: 'Azzerare tutto? I voti vengono cancellati e tutti tornano in attesa.',
+    resetConfirm: 'Sì, azzera',
+    resetCancel: 'Annulla',
+    invalidLink: 'Link presentatore non valido',
+    commandFailed: 'Comando non riuscito, riprova',
   },
   // Live reactions (DV-08): the emoji and its accessible name.
   reactions: {
-    "👏": "Applauso",
-    "🔥": "Fuoco",
-    "🤯": "Testa che esplode",
-    "😂": "Risata",
-    "❤️": "Cuore",
+    '👏': 'Applauso',
+    '🔥': 'Fuoco',
+    '🤯': 'Testa che esplode',
+    '😂': 'Risata',
+    '❤️': 'Cuore',
   },
-  reactionBar: "Reazioni",
+  reactionBar: 'Reazioni',
 } as const;

@@ -1,14 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { AppState } from "react-native";
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { AppState } from 'react-native';
 
-import {
-  newerSnapshot,
-  parsePhaseRow,
-  type Phase,
-  type PhaseSnapshot,
-} from "./phase";
-import type { Reaction } from "./reactions";
-import type { TalkBackend } from "./talk-backend";
+import { newerSnapshot, parsePhaseRow, type Phase, type PhaseSnapshot } from './phase';
+import type { Reaction } from './reactions';
+import type { TalkBackend } from './talk-backend';
 
 export type TalkState = {
   // null until the first read: the phone does not know the phase yet.
@@ -39,8 +34,7 @@ export function useTalk(
     let active = true;
     const apply = (row: unknown) => {
       const incoming = parsePhaseRow(row);
-      if (active && incoming)
-        setSnapshot((current) => newerSnapshot(current, incoming));
+      if (active && incoming) setSnapshot((current) => newerSnapshot(current, incoming));
     };
     read.current = () => backend.fetchPhaseRow().then(apply);
     // A failed read is retried by the next rejoin or the next return to the page.
@@ -56,8 +50,8 @@ export function useTalk(
     // Read right away too: a network that blocks WebSockets must not leave the phone waiting.
     reread();
     // A locked phone can miss events before its socket notices: re-read as soon as it is back.
-    const appState = AppState.addEventListener("change", (state) => {
-      if (state === "active") reread();
+    const appState = AppState.addEventListener('change', (state) => {
+      if (state === 'active') reread();
     });
 
     return () => {

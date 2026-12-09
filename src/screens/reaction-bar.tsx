@@ -1,9 +1,9 @@
-import { useRef } from "react";
-import { Pressable, Text, View } from "react-native";
+import { useRef } from 'react';
+import { Pressable, Text, View } from 'react-native';
 
-import { copy } from "../copy";
-import { reactionIntervalMs, reactions } from "../reactions";
-import type { TalkBackend } from "../talk-backend";
+import { copy } from '../copy';
+import { reactionIntervalMs, reactions } from '../reactions';
+import type { TalkBackend } from '../talk-backend';
 
 // The phone's five reactions; at most one per second leaves the device (DV-08).
 export function ReactionBar({ backend }: { backend: TalkBackend }) {
