@@ -4,6 +4,7 @@ import { loadConfig } from './config';
 import { toHex } from './device-id';
 import type { BallotId, Tally } from './ballots';
 import type { Phase } from './phase';
+import { isReaction, type Reaction } from './reactions';
 
 export type TalkHandlers = {
   onPhaseRow: (row: unknown) => void;
@@ -30,6 +31,9 @@ export type TalkBackend = {
   fetchMyVote: (deviceId: string, ballot: BallotId) => Promise<string | null>;
   // Votes per option, for the big screen only: the server refuses it without the code (SPEC S9).
   fetchTally: (code: string, ballot: BallotId) => Promise<Tally>;
+  // Live reactions (DV-08): Realtime broadcast only, nothing is stored.
+  sendReaction: (reaction: Reaction) => void;
+  onReaction: (listener: (reaction: Reaction) => void) => () => void;
 };
 
 export function createSupabaseTalkBackend(client: SupabaseClient): TalkBackend {
@@ -38,7 +42,30 @@ export function createSupabaseTalkBackend(client: SupabaseClient): TalkBackend {
     if (error) throw error;
     return data;
   };
+  let reactionChannel: RealtimeChannel | undefined;
+  const reactionListeners = new Set<(reaction: Reaction) => void>();
+  // One shared channel: phones send on it, the big screen listens; unknown payloads are dropped.
+  const reactionsChannel = () =>
+    (reactionChannel ??= client
+      .channel('reactions')
+      .on('broadcast', { event: 'reaction' }, ({ payload }) => {
+        const emoji: unknown = payload?.emoji;
+        if (isReaction(emoji)) reactionListeners.forEach((listener) => listener(emoji));
+      })
+      .subscribe());
   return {
+    sendReaction(reaction) {
+      void reactionsChannel().send({
+        type: 'broadcast',
+        event: 'reaction',
+        payload: { emoji: reaction },
+      });
+    },
+    onReaction(listener) {
+      reactionsChannel();
+      reactionListeners.add(listener);
+      return () => void reactionListeners.delete(listener);
+    },
     async fetchPhaseRow() {
       const { data, error } = await client
         .from('talk_phase')

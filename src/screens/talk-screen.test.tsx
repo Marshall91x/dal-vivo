@@ -72,4 +72,16 @@ describe('TalkScreen', () => {
     await act(async () => fireEvent.press(screen.getByRole('radio', { name: 'Candidato 1' })));
     expect(backend.castVote).toHaveBeenLastCalledWith('device-1', 'candidates', 'candidate_1');
   });
+
+  it('offers live reactions in every phase but waiting', async () => {
+    const { backend, live } = fakeTalkBackend([{ phase: 'waiting', revision: 0, closed: false }]);
+    await render(<TalkScreen backend={backend} deviceId="device-1" />);
+    await act(async () => {});
+    const reactionButton = () => screen.queryByRole('button', { name: copy.reactions.send('👏') });
+    expect(reactionButton()).toBeNull();
+
+    await act(async () => live().onPhaseRow({ phase: 'reveal', revision: 1, closed: false }));
+
+    expect(reactionButton()).toBeOnTheScreen();
+  });
 });

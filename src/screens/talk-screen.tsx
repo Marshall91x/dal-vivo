@@ -1,7 +1,10 @@
+import { View } from 'react-native';
+
 import { ballots } from '../ballots';
 import type { TalkBackend } from '../talk-backend';
 import { useTalk } from '../use-talk';
 import { ConnectingScreen } from './connecting-screen';
+import { ReactionBar } from './reaction-bar';
 import { RevealScreen } from './reveal-screen';
 import { VoteScreen } from './vote-screen';
 import { WaitingScreen } from './waiting-screen';
@@ -17,17 +20,22 @@ export function TalkScreen({ backend, deviceId }: Props) {
   if (phase === null) return <ConnectingScreen />;
   if (phase === 'waiting') return <WaitingScreen />;
   const ballot = ballots[phase];
-  if (ballot) {
-    // Keyed by ballot: each ballot starts with no choice on screen.
-    return (
-      <VoteScreen
-        key={ballot.id}
-        backend={backend}
-        deviceId={deviceId}
-        ballot={ballot}
-        closed={closed}
-      />
-    );
-  }
-  return <RevealScreen />;
+  return (
+    // Reactions in every phase but waiting (DV-08).
+    <View className="flex-1 bg-background">
+      {ballot ? (
+        // Keyed by ballot: each ballot starts with no choice on screen.
+        <VoteScreen
+          key={ballot.id}
+          backend={backend}
+          deviceId={deviceId}
+          ballot={ballot}
+          closed={closed}
+        />
+      ) : (
+        <RevealScreen />
+      )}
+      <ReactionBar backend={backend} />
+    </View>
+  );
 }
