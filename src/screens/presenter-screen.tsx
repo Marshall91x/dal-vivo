@@ -9,6 +9,7 @@ import type { TalkBackend } from '../talk-backend';
 import brand from '../theme/brand.json';
 import { useTalk } from '../use-talk';
 import { ConnectingScreen } from './connecting-screen';
+import { FlyingReactions } from './flying-reactions';
 import { RevealSentence } from './reveal-screen';
 
 // Retry delay for a code check that failed for the network.
@@ -96,6 +97,8 @@ function PresenterConsole({ backend, code, publicUrl }: Omit<Props, 'onInvalidCo
   const canClose = !closed && (phase === 'survey' || phase === 'candidates');
 
   return (
+    // The flight lane sits over the console without scrolling with it (DV-08).
+    <View className="flex-1">
     <ScrollView
       className="flex-1 bg-background"
       contentContainerClassName="grow items-center justify-center gap-6 p-6"
@@ -180,6 +183,8 @@ function PresenterConsole({ backend, code, publicUrl }: Omit<Props, 'onInvalidCo
         {failed ? copy.presenter.commandFailed : ''}
       </Text>
     </ScrollView>
+    <FlyingReactions backend={backend} />
+    </View>
   );
 }
 

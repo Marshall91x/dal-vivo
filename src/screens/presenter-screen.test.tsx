@@ -518,4 +518,21 @@ describe('PresenterScreen', () => {
     await press(copy.presenter.next);
     expect(screen.queryByText(copy.presenter.commandFailed)).toBeNull();
   });
+
+  describe('live reactions (DV-08)', () => {
+    // The flight is hidden from screen readers on purpose: it is decoration for the room.
+    const hidden = { includeHiddenElements: true };
+
+    it('flies each received reaction once and then forgets it', async () => {
+      jest.useFakeTimers();
+      const { emitReaction } = await presenter({ phase: 'survey', revision: 1, closed: false });
+
+      await act(async () => emitReaction('🤯'));
+      expect(screen.getByText('🤯', hidden)).toBeOnTheScreen();
+
+      await act(async () => jest.advanceTimersByTime(3000));
+      expect(screen.queryByText('🤯', hidden)).toBeNull();
+      jest.useRealTimers();
+    });
+  });
 });

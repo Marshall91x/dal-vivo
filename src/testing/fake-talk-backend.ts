@@ -1,11 +1,13 @@
 import type { BallotId, Tally } from '../ballots';
 import type { Phase } from '../phase';
+import type { Reaction } from '../reactions';
 import type { TalkBackend, TalkHandlers } from '../talk-backend';
 
 // Test double for the Supabase seam: reads return the queued rows, `live()` drives realtime.
 export function fakeTalkBackend(rows: unknown[] = []) {
   const reads = [...rows];
   let handlers: TalkHandlers | undefined;
+  let onReaction: ((reaction: Reaction) => void) | undefined;
   const disconnect = jest.fn();
   const backend = {
     fetchPhaseRow: jest.fn(() => Promise.resolve(reads.shift())),
@@ -22,10 +24,18 @@ export function fakeTalkBackend(rows: unknown[] = []) {
       (_deviceId: string, _ballot: BallotId): Promise<string | null> => Promise.resolve(null),
     ),
     fetchTally: jest.fn((_code: string, _ballot: BallotId): Promise<Tally> => Promise.resolve({})),
+    sendReaction: jest.fn((_reaction: Reaction) => undefined),
+    listenReactions: jest.fn((next: (reaction: Reaction) => void) => {
+      onReaction = next;
+      return () => {
+        onReaction = undefined;
+      };
+    }),
   } satisfies TalkBackend;
   const live = () => {
     if (!handlers) throw new Error('not connected');
     return handlers;
   };
-  return { backend, disconnect, live };
+  const emitReaction = (reaction: Reaction) => onReaction?.(reaction);
+  return { backend, disconnect, live, emitReaction };
 }

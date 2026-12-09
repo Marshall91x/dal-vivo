@@ -72,4 +72,33 @@ describe('TalkScreen', () => {
     await act(async () => fireEvent.press(screen.getByRole('radio', { name: 'Candidato 1' })));
     expect(backend.castVote).toHaveBeenLastCalledWith('device-1', 'candidates', 'candidate_1');
   });
+
+  describe('live reactions (DV-08)', () => {
+    const send = (name: string) =>
+      act(async () => fireEvent.press(screen.getByRole('button', { name })));
+
+    it('hides the reaction bar while waiting', async () => {
+      const { backend } = fakeTalkBackend([{ phase: 'waiting', revision: 0, closed: false }]);
+      await render(<TalkScreen backend={backend} deviceId="device-1" />);
+      await act(async () => {});
+
+      expect(screen.queryByRole('button', { name: copy.reactions.send('👏') })).toBeNull();
+    });
+
+    it('sends at most one reaction per second', async () => {
+      jest.useFakeTimers({ now: 50_000 });
+      const { backend } = fakeTalkBackend([{ phase: 'reveal', revision: 3, closed: false }]);
+      await render(<TalkScreen backend={backend} deviceId="device-1" />);
+      await act(async () => {});
+
+      await send(copy.reactions.send('🔥'));
+      await send(copy.reactions.send('❤️'));
+      expect(backend.sendReaction.mock.calls).toEqual([['🔥']]);
+
+      jest.setSystemTime(51_000);
+      await send(copy.reactions.send('❤️'));
+      expect(backend.sendReaction).toHaveBeenLastCalledWith('❤️');
+      jest.useRealTimers();
+    });
+  });
 });

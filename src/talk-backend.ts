@@ -4,6 +4,7 @@ import { loadConfig } from './config';
 import { toHex } from './device-id';
 import type { BallotId, Tally } from './ballots';
 import type { Phase } from './phase';
+import { isReaction, type Reaction } from './reactions';
 
 export type TalkHandlers = {
   onPhaseRow: (row: unknown) => void;
@@ -30,7 +31,14 @@ export type TalkBackend = {
   fetchMyVote: (deviceId: string, ballot: BallotId) => Promise<string | null>;
   // Votes per option, for the big screen only: the server refuses it without the code (SPEC S9).
   fetchTally: (code: string, ballot: BallotId) => Promise<Tally>;
+  // Live reactions (DV-08): broadcast only, never stored. Phones send without joining the channel,
+  // so a reaction reaches the big screen alone instead of being fanned out to every phone.
+  sendReaction: (reaction: Reaction) => void;
+  listenReactions: (onReaction: (reaction: Reaction) => void) => () => void;
 };
+
+const reactionsChannel = 'reactions';
+const reactionEvent = 'reaction';
 
 export function createSupabaseTalkBackend(client: SupabaseClient): TalkBackend {
   const call = async (fn: string, args: Record<string, string>): Promise<unknown> => {
@@ -109,6 +117,27 @@ export function createSupabaseTalkBackend(client: SupabaseClient): TalkBackend {
       return typeof choice === 'string' ? choice : null;
     },
     fetchTally: async (code, ballot) => parseTally(await call('presenter_tally', { code, ballot })),
+    // shortcut: one reaction per second is enforced only on the phone, not server-side (issue #8
+    // criterion left open: the preview shares the production database). Add a server function
+    // before this is ever merged.
+    sendReaction: (reaction) => {
+      // A lost reaction is not worth an error on screen.
+      client
+        .channel(reactionsChannel)
+        .httpSend(reactionEvent, { reaction })
+        .catch(() => undefined);
+    },
+    listenReactions(onReaction) {
+      const channel = client
+        .channel(reactionsChannel)
+        .on('broadcast', { event: reactionEvent }, ({ payload }: { payload: unknown }) => {
+          // Trust boundary: anyone with the publishable key can broadcast anything.
+          const reaction = (payload as { reaction?: unknown } | null)?.reaction;
+          if (isReaction(reaction)) onReaction(reaction);
+        })
+        .subscribe();
+      return () => void client.removeChannel(channel);
+    },
   };
 }
 
