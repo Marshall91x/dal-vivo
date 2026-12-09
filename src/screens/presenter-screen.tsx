@@ -1,15 +1,23 @@
-import { useEffect, useState } from 'react';
-import { Image, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
-import { renderSVG } from 'uqr';
+import { useEffect, useState } from "react";
+import {
+  Image,
+  Pressable,
+  ScrollView,
+  Text,
+  useWindowDimensions,
+  View,
+} from "react-native";
+import { renderSVG } from "uqr";
 
-import { ballots, type Ballot, type BallotId, type Tally } from '../ballots';
-import { copy } from '../copy';
-import { phases, type Phase } from '../phase';
-import type { TalkBackend } from '../talk-backend';
-import brand from '../theme/brand.json';
-import { useTalk } from '../use-talk';
-import { ConnectingScreen } from './connecting-screen';
-import { RevealSentence } from './reveal-screen';
+import { ballots, type Ballot, type BallotId, type Tally } from "../ballots";
+import { copy } from "../copy";
+import { phases, type Phase } from "../phase";
+import type { TalkBackend } from "../talk-backend";
+import brand from "../theme/brand.json";
+import { useTalk } from "../use-talk";
+import { ConnectingScreen } from "./connecting-screen";
+import { useFlyingReactions } from "./flying-reactions";
+import { RevealSentence } from "./reveal-screen";
 
 // Retry delay for a code check that failed for the network.
 const retryMs = 3000;
@@ -26,7 +34,12 @@ type Props = {
 
 // The big screen (SPEC S2, S4, S11). The commands are visible to anyone who reads the bundle:
 // what protects the talk is the server, which refuses them without the code.
-export function PresenterScreen({ backend, code, publicUrl, onInvalidCode }: Props) {
+export function PresenterScreen({
+  backend,
+  code,
+  publicUrl,
+  onInvalidCode,
+}: Props) {
   const [valid, setValid] = useState<boolean | null>(null);
 
   useEffect(() => {
@@ -55,18 +68,32 @@ export function PresenterScreen({ backend, code, publicUrl, onInvalidCode }: Pro
   if (!valid) {
     return (
       <View className="flex-1 items-center justify-center bg-background p-6">
-        <Text accessibilityRole="header" className="text-center text-3xl font-bold text-text">
+        <Text
+          accessibilityRole="header"
+          className="text-center text-3xl font-bold text-text"
+        >
           {copy.presenter.invalidLink}
         </Text>
       </View>
     );
   }
-  return <PresenterConsole backend={backend} code={code} publicUrl={publicUrl} />;
+  return (
+    <PresenterConsole backend={backend} code={code} publicUrl={publicUrl} />
+  );
 }
 
-function PresenterConsole({ backend, code, publicUrl }: Omit<Props, 'onInvalidCode'>) {
+function PresenterConsole({
+  backend,
+  code,
+  publicUrl,
+}: Omit<Props, "onInvalidCode">) {
   // null: the big screen follows the talk without counting itself (SPEC S11).
-  const { phase, closed, connectedDevices, refresh } = useTalk(backend, null);
+  const reactions = useFlyingReactions();
+  const { phase, closed, connectedDevices, refresh } = useTalk(
+    backend,
+    null,
+    reactions.add,
+  );
   const [askingReset, setAskingReset] = useState(false);
   const [failed, setFailed] = useState(false);
   const ballot = phase === null ? undefined : ballots[phase];
@@ -93,93 +120,109 @@ function PresenterConsole({ backend, code, publicUrl }: Omit<Props, 'onInvalidCo
   };
   const goTo = (target: Phase | undefined) =>
     target && run(() => backend.setPhase(code, phase, target));
-  const canClose = !closed && (phase === 'survey' || phase === 'candidates');
+  const canClose = !closed && (phase === "survey" || phase === "candidates");
 
   return (
-    <ScrollView
-      className="flex-1 bg-background"
-      contentContainerClassName="grow items-center justify-center gap-6 p-6"
-    >
-      {phase === 'waiting' ? (
-        <>
-          <Text className="text-xl font-bold uppercase tracking-widest text-accent">
-            {copy.phaseTitles.waiting}
-          </Text>
+    <View className="flex-1 bg-background">
+      <ScrollView
+        className="flex-1"
+        contentContainerClassName="grow items-center justify-center gap-6 p-6 pr-28"
+      >
+        {phase === "waiting" ? (
+          <>
+            <Text className="text-xl font-bold uppercase tracking-widest text-accent">
+              {copy.phaseTitles.waiting}
+            </Text>
+            <Text
+              accessibilityRole="header"
+              className="text-center text-4xl font-extrabold text-text"
+            >
+              {copy.presenter.scanHint}
+            </Text>
+            <JoinQr url={publicUrl} />
+            <Text className="text-center text-3xl font-bold text-accent-alt">
+              {new URL(publicUrl).host}
+            </Text>
+            {/* Only here (S11): the voting phases show the vote count instead. */}
+            <Text className="text-2xl text-text">
+              {copy.presenter.connectedDevices(connectedDevices)}
+            </Text>
+            <Text className="text-center text-xl text-muted">
+              {copy.waiting.privacy}
+            </Text>
+          </>
+        ) : phase === "reveal" ? (
+          <RevealSentence />
+        ) : (
           <Text
             accessibilityRole="header"
-            className="text-center text-4xl font-extrabold text-text"
+            className="text-center text-6xl font-extrabold text-text"
           >
-            {copy.presenter.scanHint}
+            {copy.phaseTitles[phase]}
           </Text>
-          <JoinQr url={publicUrl} />
-          <Text className="text-center text-3xl font-bold text-accent-alt">
-            {new URL(publicUrl).host}
+        )}
+        {ballot && <VoteTally ballot={ballot} tally={tally} closed={closed} />}
+        {closed && (
+          <Text className="text-2xl font-bold text-accent-alt">
+            {copy.presenter.closed}
           </Text>
-          {/* Only here (S11): the voting phases show the vote count instead. */}
-          <Text className="text-2xl text-text">
-            {copy.presenter.connectedDevices(connectedDevices)}
-          </Text>
-          <Text className="text-center text-xl text-muted">{copy.waiting.privacy}</Text>
-        </>
-      ) : phase === 'reveal' ? (
-        <RevealSentence />
-      ) : (
-        <Text accessibilityRole="header" className="text-center text-6xl font-extrabold text-text">
-          {copy.phaseTitles[phase]}
-        </Text>
-      )}
-      {ballot && <VoteTally ballot={ballot} tally={tally} closed={closed} />}
-      {closed && (
-        <Text className="text-2xl font-bold text-accent-alt">{copy.presenter.closed}</Text>
-      )}
+        )}
 
-      {askingReset ? (
-        <View className="items-center gap-4">
-          {/* An alert: it replaces the focused button, so screen readers must announce it. */}
-          <Text accessibilityRole="alert" className="text-center text-xl text-text">
-            {copy.presenter.resetQuestion}
-          </Text>
+        {askingReset ? (
+          <View className="items-center gap-4">
+            {/* An alert: it replaces the focused button, so screen readers must announce it. */}
+            <Text
+              accessibilityRole="alert"
+              className="text-center text-xl text-text"
+            >
+              {copy.presenter.resetQuestion}
+            </Text>
+            <View className="flex-row flex-wrap justify-center gap-3">
+              <Command
+                label={copy.presenter.resetConfirm}
+                onPress={() => run(() => backend.resetTalk(code))}
+              />
+              <Command
+                label={copy.presenter.resetCancel}
+                onPress={() => setAskingReset(false)}
+              />
+            </View>
+          </View>
+        ) : (
           <View className="flex-row flex-wrap justify-center gap-3">
             <Command
-              label={copy.presenter.resetConfirm}
-              onPress={() => run(() => backend.resetTalk(code))}
+              label={copy.presenter.previous}
+              disabled={busy || index === 0}
+              onPress={() => goTo(phases[index - 1])}
             />
-            <Command label={copy.presenter.resetCancel} onPress={() => setAskingReset(false)} />
+            <Command
+              label={copy.presenter.next}
+              disabled={busy || index === phases.length - 1}
+              onPress={() => goTo(phases[index + 1])}
+            />
+            <Command
+              label={copy.presenter.close}
+              disabled={busy || !canClose}
+              onPress={() => run(() => backend.closePhase(code, phase))}
+            />
+            <Command
+              label={copy.presenter.reset}
+              disabled={busy}
+              onPress={() => setAskingReset(true)}
+            />
           </View>
-        </View>
-      ) : (
-        <View className="flex-row flex-wrap justify-center gap-3">
-          <Command
-            label={copy.presenter.previous}
-            disabled={busy || index === 0}
-            onPress={() => goTo(phases[index - 1])}
-          />
-          <Command
-            label={copy.presenter.next}
-            disabled={busy || index === phases.length - 1}
-            onPress={() => goTo(phases[index + 1])}
-          />
-          <Command
-            label={copy.presenter.close}
-            disabled={busy || !canClose}
-            onPress={() => run(() => backend.closePhase(code, phase))}
-          />
-          <Command
-            label={copy.presenter.reset}
-            disabled={busy}
-            onPress={() => setAskingReset(true)}
-          />
-        </View>
-      )}
-      {/* Always mounted: screen readers skip a live region inserted together with its text. */}
-      <Text
-        testID="command-status"
-        accessibilityLiveRegion="polite"
-        className="text-center text-xl text-accent-alt"
-      >
-        {failed ? copy.presenter.commandFailed : ''}
-      </Text>
-    </ScrollView>
+        )}
+        {/* Always mounted: screen readers skip a live region inserted together with its text. */}
+        <Text
+          testID="command-status"
+          accessibilityLiveRegion="polite"
+          className="text-center text-xl text-accent-alt"
+        >
+          {failed ? copy.presenter.commandFailed : ""}
+        </Text>
+      </ScrollView>
+      {reactions.overlay}
+    </View>
   );
 }
 
@@ -192,7 +235,9 @@ function useTally(
   closed: boolean,
 ): Tally {
   // Tagged with its ballot, so another ballot never shows these counts, even for a moment.
-  const [last, setLast] = useState<{ ballot: BallotId; tally: Tally } | null>(null);
+  const [last, setLast] = useState<{ ballot: BallotId; tally: Tally } | null>(
+    null,
+  );
   useEffect(() => {
     if (!ballot) return;
     let active = true;
@@ -212,23 +257,45 @@ function useTally(
 }
 
 // Live count while the phase is open, the split only once it is closed (SPEC S9).
-function VoteTally({ ballot, tally, closed }: { ballot: Ballot; tally: Tally; closed: boolean }) {
-  const total = ballot.options.reduce((sum, { id }) => sum + (tally[id] ?? 0), 0);
+function VoteTally({
+  ballot,
+  tally,
+  closed,
+}: {
+  ballot: Ballot;
+  tally: Tally;
+  closed: boolean;
+}) {
+  const total = ballot.options.reduce(
+    (sum, { id }) => sum + (tally[id] ?? 0),
+    0,
+  );
   return (
     <View className="w-full max-w-3xl items-center gap-4">
       <Text className="text-center text-3xl text-text">{ballot.question}</Text>
-      <Text className="text-4xl font-extrabold text-accent-alt">{copy.presenter.votes(total)}</Text>
+      <Text className="text-4xl font-extrabold text-accent-alt">
+        {copy.presenter.votes(total)}
+      </Text>
       {closed &&
         ballot.options.map(({ id, label }) => {
-          const percent = total === 0 ? 0 : Math.round(((tally[id] ?? 0) / total) * 100);
+          const percent =
+            total === 0 ? 0 : Math.round(((tally[id] ?? 0) / total) * 100);
           return (
-            <View key={id} accessible accessibilityLabel={copy.presenter.optionShare(label, percent)} className="w-full gap-1">
+            <View
+              key={id}
+              accessible
+              accessibilityLabel={copy.presenter.optionShare(label, percent)}
+              className="w-full gap-1"
+            >
               <View className="flex-row justify-between">
                 <Text className="text-2xl text-text">{label}</Text>
                 <Text className="text-2xl font-bold text-text">{percent}%</Text>
               </View>
               <View className="h-4 w-full rounded-full bg-surface">
-                <View className="h-4 rounded-full bg-accent" style={{ width: `${percent}%` }} />
+                <View
+                  className="h-4 rounded-full bg-accent"
+                  style={{ width: `${percent}%` }}
+                />
               </View>
             </View>
           );
@@ -249,7 +316,7 @@ function Command({ label, onPress, disabled = false }: CommandProps) {
       accessibilityRole="button"
       disabled={disabled}
       onPress={onPress}
-      className={`min-h-14 justify-center rounded-xl border border-border bg-surface px-6 ${disabled ? 'opacity-40' : ''}`}
+      className={`min-h-14 justify-center rounded-xl border border-border bg-surface px-6 ${disabled ? "opacity-40" : ""}`}
     >
       <Text className="text-xl font-bold text-text">{label}</Text>
     </Pressable>

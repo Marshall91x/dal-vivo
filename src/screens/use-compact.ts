@@ -1,4 +1,4 @@
-import { useWindowDimensions } from 'react-native';
+import { useWindowDimensions } from "react-native";
 
 // 200% zoom halves the CSS width: a 320 px phone lays out at 160 px. Below this width the longest
 // Italian words («assumereste?», «Candidato») no longer fit the normal type and padding, and wrap
