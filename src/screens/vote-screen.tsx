@@ -43,7 +43,7 @@ export function VoteScreen({ backend, deviceId, ballot, closed }: Props) {
     <View
       key={id}
       style={style}
-      className={`gap-3 rounded-2xl border-2 bg-surface ${compact ? 'p-2' : 'p-5'} ${saved === id ? 'border-accent' : 'border-border'}`}
+      className={`gap-3 rounded-2xl border-2 bg-surface ${compact ? 'p-2' : 'p-5'} ${saved === id ? 'border-accent-alt' : 'border-border'}`}
     >
       {rows?.map((row) => <CardRow key={row.label} row={row} compact={compact} />)}
       {option(id, label)}
