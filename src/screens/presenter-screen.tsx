@@ -114,7 +114,7 @@ function PresenterConsole({ backend, code, publicUrl }: Omit<Props, 'onInvalidCo
       />
       {phase === 'waiting' ? (
         <>
-          <Text className="text-xl font-bold uppercase tracking-widest text-accent">
+          <Text className="text-xl font-bold uppercase tracking-widest text-accent-alt">
             {copy.phaseTitles.waiting}
           </Text>
           <Text
