@@ -271,7 +271,8 @@ function Command({ label, onPress, disabled = false }: CommandProps) {
 // Light modules on the brand's text color: scanners need a light quiet zone around the code.
 function JoinQr({ url }: { url: string }) {
   const { width, height } = useWindowDimensions();
-  const size = Math.round(Math.min(width, height) * 0.55);
+  // Huge, but the whole waiting column (logo, titles, URL, buttons: ~520 px) must fit without scrolling.
+  const size = Math.round(Math.min(width * 0.55, height - 540));
   const svg = renderSVG(url, {
     border: 4,
     whiteColor: brand.colors.text,

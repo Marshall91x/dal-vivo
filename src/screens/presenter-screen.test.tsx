@@ -197,21 +197,29 @@ describe('PresenterScreen', () => {
       expect(screen.getByText(copy.phaseTitles.waiting)).toBeOnTheScreen();
     });
 
-    it('makes the QR huge: 55% of the shorter side of the screen', async () => {
-      const dimensions = jest
-        .spyOn(Dimensions, 'get')
-        .mockReturnValue({ width: 1920, height: 1080, scale: 1, fontScale: 1 });
-      try {
-        await presenter({ phase: 'waiting', revision: 0, closed: false });
+    // The rest of the waiting column (logo, titles, URL, buttons) takes about 520 px of height.
+    it.each([
+      [1920, 1080, 540],
+      [1440, 900, 360],
+      [800, 1600, 440],
+    ])(
+      'makes the QR as big as fits on a %i×%i screen without scrolling: %i px',
+      async (width, height, size) => {
+        const dimensions = jest
+          .spyOn(Dimensions, 'get')
+          .mockReturnValue({ width, height, scale: 1, fontScale: 1 });
+        try {
+          await presenter({ phase: 'waiting', revision: 0, closed: false });
 
-        expect(screen.getByLabelText(copy.presenter.scanHint)).toHaveStyle({
-          width: 594,
-          height: 594,
-        });
-      } finally {
-        dimensions.mockRestore();
-      }
-    });
+          expect(screen.getByLabelText(copy.presenter.scanHint)).toHaveStyle({
+            width: size,
+            height: size,
+          });
+        } finally {
+          dimensions.mockRestore();
+        }
+      },
+    );
 
     it('counts the connected people and promises anonymous data', async () => {
       const { live } = await presenter({ phase: 'waiting', revision: 0, closed: false });
