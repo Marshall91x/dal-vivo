@@ -77,6 +77,7 @@ export const copy = {
   },
   // Presenter view on the big screen (SPEC S2, S4, S11).
   presenter: {
+    logo: 'Software Industriale',
     scanHint: 'Inquadra il QR per partecipare',
     connectedDevices: (count: number) =>
       count === 1 ? '1 persona collegata' : `${count} persone collegate`,

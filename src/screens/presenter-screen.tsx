@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { Image, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { renderSVG } from 'uqr';
 
+import logo from '../../assets/software-industriale-logo.png';
+
 import { ballots, type Ballot, type BallotId, type Tally } from '../ballots';
 import { copy } from '../copy';
 import { phases, type Phase } from '../phase';
@@ -100,6 +102,16 @@ function PresenterConsole({ backend, code, publicUrl }: Omit<Props, 'onInvalidCo
       className="flex-1 bg-background"
       contentContainerClassName="grow items-center justify-center gap-6 p-6"
     >
+      {/* The talk's brand, on the big screen only (DV-09). */}
+      <Image
+        source={logo}
+        accessible
+        accessibilityRole="image"
+        accessibilityLabel={copy.presenter.logo}
+        // Sized by style like the QR (className does not reach Image); the PNG is 1140×208.
+        style={{ width: 440, height: 80 }}
+        resizeMode="contain"
+      />
       {phase === 'waiting' ? (
         <>
           <Text className="text-xl font-bold uppercase tracking-widest text-accent">

@@ -170,6 +170,15 @@ describe('PresenterScreen', () => {
     expect(backend.connect).toHaveBeenCalledWith(null, expect.anything());
   });
 
+  it.each(['waiting', 'survey', 'candidates', 'reveal'])(
+    'shows the talk logo in the %s phase, only on the big screen',
+    async (phase) => {
+      await presenter({ phase, revision: 0, closed: false });
+
+      expect(screen.getByRole('image', { name: copy.presenter.logo })).toBeOnTheScreen();
+    },
+  );
+
   describe('in the waiting phase', () => {
     it('shows a huge QR towards the public URL, with the URL written below', async () => {
       await presenter({ phase: 'waiting', revision: 0, closed: false });
