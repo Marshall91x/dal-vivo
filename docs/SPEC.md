@@ -11,7 +11,7 @@ App web (Expo/React Native, export web) usata dal pubblico del talk tramite QR. 
 | S3 | Identificativo anonimo per dispositivo (salvato nel browser). Un voto per fase, modificabile finché la fase è aperta. Incognito = doppio voto: accettato. |
 | S4 | Bottone «Azzera tutto» con conferma: cancella i voti e riporta tutti in `attesa`. |
 | S5 | Sondaggio: «Quanto usi l'AI nel tuo lavoro?» — Mai · Qualche volta · Ogni giorno · Non posso più farne a meno. |
-| S6 | Tema scuro, accenti viola/ciano come le slide. Mobile-first: bottoni grandi, una domanda per schermata. Testi in italiano. |
+| S6 | Identità «Software Industriale» delle slide (DV-09): tema scuro con grigi e accento rosso, rosso chiaro per i testi rossi (contrasto AA), font Inter. Logo solo sullo schermo grande, mai sui telefoni. Mobile-first: bottoni grandi, una domanda per schermata. Testi in italiano. |
 | S7 | Pagina di attesa: «Voti anonimi, cancellati dopo il talk». Progetto Supabase, repo GitHub e progetto Vercel cancellati entro il 29/12 (S24). |
 | S8 | < 150 persone: realtime Supabase (piano free, limite 200 connessioni). |
 | S9 | Telefono: solo lo stato del proprio voto («Voto registrato ✓», «Voto non registrato, riprova», «Votazione chiusa»), mai i risultati. Schermo grande: conteggio voti in diretta, percentuali solo alla chiusura della fase. |

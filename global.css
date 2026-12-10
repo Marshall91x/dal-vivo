@@ -1,3 +1,8 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+/* React Native Web gives every Text its own system font class: the talk's typeface wins over it. */
+* {
+  font-family: Inter, system-ui, sans-serif !important;
+}

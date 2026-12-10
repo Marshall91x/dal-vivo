@@ -43,7 +43,7 @@ export function VoteScreen({ backend, deviceId, ballot, closed }: Props) {
     <View
       key={id}
       style={style}
-      className={`gap-3 rounded-2xl border-2 bg-surface ${compact ? 'p-2' : 'p-5'} ${saved === id ? 'border-accent' : 'border-border'}`}
+      className={`gap-3 rounded-2xl border-2 bg-surface ${compact ? 'p-2' : 'p-5'} ${saved === id ? 'border-accent-alt' : 'border-border'}`}
     >
       {rows?.map((row) => <CardRow key={row.label} row={row} compact={compact} />)}
       {option(id, label)}
@@ -125,7 +125,7 @@ function CardRow({ row: { label, value }, compact }: { row: ReportRow; compact: 
       className="flex-row items-center justify-between gap-3"
     >
       {/* At 200% a long word may break, so the mark never leaves the card. */}
-      <Text className={`min-w-0 flex-1 break-words text-text ${compact ? 'text-base' : 'text-lg'}`}>
+      <Text className={`min-w-0 flex-1 break-words text-text ${compact ? 'text-sm' : 'text-lg'}`}>
         {label}
       </Text>
       <Text className="shrink-0 text-2xl font-bold text-accent-alt">{shown.mark}</Text>

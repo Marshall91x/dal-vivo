@@ -34,6 +34,18 @@ describe('TalkScreen', () => {
     expect(screen.getByRole('header', { name: revealSentence })).toBeOnTheScreen();
   });
 
+  it.each(['waiting', 'survey', 'candidates', 'reveal'])(
+    'never shows the talk logo on the phones, in the %s phase either',
+    async (phase) => {
+      const { backend } = fakeTalkBackend([{ phase, revision: 0, closed: false }]);
+
+      await render(<TalkScreen backend={backend} deviceId="device-1" />);
+      await act(async () => {});
+
+      expect(screen.queryByRole('image', { name: copy.presenter.logo })).toBeNull();
+    },
+  );
+
   it('goes back to the waiting screen after a reset', async () => {
     const { backend, live } = fakeTalkBackend([{ phase: 'reveal', revision: 3, closed: false }]);
     await render(<TalkScreen backend={backend} deviceId="device-1" />);

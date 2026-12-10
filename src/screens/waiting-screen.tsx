@@ -11,7 +11,7 @@ export function WaitingScreen() {
     >
       <View className="flex-row items-center gap-2 rounded-full border border-accent px-4 py-2">
         <View className="h-2.5 w-2.5 rounded-full bg-accent-alt" aria-hidden />
-        <Text className="text-base font-bold uppercase tracking-widest text-accent">
+        <Text className="text-base font-bold uppercase tracking-widest text-accent-alt">
           {copy.appName}
         </Text>
       </View>

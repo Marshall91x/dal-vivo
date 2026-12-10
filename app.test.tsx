@@ -1,10 +1,13 @@
 import { act, render, screen } from '@testing-library/react-native';
+import { useFonts } from 'expo-font';
 
 import App from './App';
 import { copy } from './src/copy';
 
 const pending = (_code: string) => new Promise<boolean>(() => undefined);
 const mockCheckPresenterCode = jest.fn(pending);
+
+jest.mock('expo-font', () => ({ useFonts: jest.fn(() => [false, null]) }));
 
 jest.mock('./src/talk-backend', () => ({
   getTalkBackend: () => ({
@@ -86,6 +89,19 @@ describe('App', () => {
 
     expect(mockCheckPresenterCode).toHaveBeenLastCalledWith('code-1');
     expect(screen.queryByText(copy.presenter.invalidLink)).toBeNull();
+  });
+
+  it('loads the talk typeface with its real regular, bold and extrabold weights', async () => {
+    await render(<App />);
+
+    expect(useFonts).toHaveBeenCalledWith([
+      {
+        fontFamily: 'Inter',
+        fontDefinitions: [400, 700, 800].map((weight) =>
+          expect.objectContaining({ weight }),
+        ),
+      },
+    ]);
   });
 
   it('stops listening to the address bar when the app goes away', async () => {

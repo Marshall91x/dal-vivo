@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react';
 import { Image, Pressable, ScrollView, Text, useWindowDimensions, View } from 'react-native';
 import { renderSVG } from 'uqr';
 
+import logo from '../../assets/software-industriale-logo.png';
+
 import { ballots, type Ballot, type BallotId, type Tally } from '../ballots';
 import { copy } from '../copy';
 import { phases, type Phase } from '../phase';
@@ -100,9 +102,19 @@ function PresenterConsole({ backend, code, publicUrl }: Omit<Props, 'onInvalidCo
       className="flex-1 bg-background"
       contentContainerClassName="grow items-center justify-center gap-6 p-6"
     >
+      {/* The talk's brand, on the big screen only (DV-09). */}
+      <Image
+        source={logo}
+        accessible
+        accessibilityRole="image"
+        accessibilityLabel={copy.presenter.logo}
+        // Sized by style like the QR (className does not reach Image); the PNG is 1140×208.
+        style={{ width: 440, height: 80 }}
+        resizeMode="contain"
+      />
       {phase === 'waiting' ? (
         <>
-          <Text className="text-xl font-bold uppercase tracking-widest text-accent">
+          <Text className="text-xl font-bold uppercase tracking-widest text-accent-alt">
             {copy.phaseTitles.waiting}
           </Text>
           <Text
@@ -259,7 +271,8 @@ function Command({ label, onPress, disabled = false }: CommandProps) {
 // Light modules on the brand's text color: scanners need a light quiet zone around the code.
 function JoinQr({ url }: { url: string }) {
   const { width, height } = useWindowDimensions();
-  const size = Math.round(Math.min(width, height) * 0.55);
+  // Huge, but the whole waiting column (logo, titles, URL, buttons: ~520 px) must fit without scrolling.
+  const size = Math.round(Math.min(width * 0.55, height - 540));
   const svg = renderSVG(url, {
     border: 4,
     whiteColor: brand.colors.text,
