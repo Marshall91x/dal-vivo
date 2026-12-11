@@ -85,3 +85,27 @@ describe('TalkScreen', () => {
     expect(backend.castVote).toHaveBeenLastCalledWith('device-1', 'candidates', 'candidate_1');
   });
 });
+
+describe('TalkScreen reactions', () => {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => jest.useRealTimers());
+
+  it('hides the reaction bar while waiting and sends grouped taps once the talk starts', async () => {
+    const { backend, live } = fakeTalkBackend([{ phase: 'waiting', revision: 0, closed: false }]);
+    await render(<TalkScreen backend={backend} deviceId="device-1" />);
+    await act(async () => {});
+    expect(screen.queryByRole('button', { name: copy.reactions.send('🔥') })).toBeNull();
+
+    await act(async () => live().onPhaseRow({ phase: 'survey', revision: 1, closed: false }));
+    const fire = screen.getByRole('button', { name: copy.reactions.send('🔥') });
+    await act(async () => {
+      fireEvent.press(fire);
+      fireEvent.press(fire);
+    });
+    expect(backend.sendReaction).not.toHaveBeenCalled();
+    await act(async () => {
+      jest.advanceTimersByTime(500);
+    });
+    expect(backend.sendReaction).toHaveBeenCalledWith({ '🔥': 2 });
+  });
+});

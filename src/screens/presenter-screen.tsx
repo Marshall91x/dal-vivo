@@ -11,6 +11,7 @@ import type { TalkBackend } from '../talk-backend';
 import brand from '../theme/brand.json';
 import { useTalk } from '../use-talk';
 import { ConnectingScreen } from './connecting-screen';
+import { FlyingReactions } from './flying-reactions';
 import { RevealSentence } from './reveal-screen';
 
 // Retry delay for a code check that failed for the network.
@@ -98,100 +99,104 @@ function PresenterConsole({ backend, code, publicUrl }: Omit<Props, 'onInvalidCo
   const canClose = !closed && (phase === 'survey' || phase === 'candidates');
 
   return (
-    <ScrollView
-      className="flex-1 bg-background"
-      contentContainerClassName="grow items-center justify-center gap-6 p-6"
-    >
-      {/* The talk's brand, on the big screen only (DV-09). */}
-      <Image
-        source={logo}
-        accessible
-        accessibilityRole="image"
-        accessibilityLabel={copy.presenter.logo}
-        // Sized by style like the QR (className does not reach Image); the PNG is 1140×208.
-        style={{ width: 440, height: 80 }}
-        resizeMode="contain"
-      />
-      {phase === 'waiting' ? (
-        <>
-          <Text className="text-xl font-bold uppercase tracking-widest text-accent-alt">
-            {copy.phaseTitles.waiting}
+    // The emojis fly over the console in their own layer (DV-08).
+    <View className="flex-1">
+      <ScrollView
+        className="flex-1 bg-background"
+        contentContainerClassName="grow items-center justify-center gap-6 p-6"
+      >
+        {/* The talk's brand, on the big screen only (DV-09). */}
+        <Image
+          source={logo}
+          accessible
+          accessibilityRole="image"
+          accessibilityLabel={copy.presenter.logo}
+          // Sized by style like the QR (className does not reach Image); the PNG is 1140×208.
+          style={{ width: 440, height: 80 }}
+          resizeMode="contain"
+        />
+        {phase === 'waiting' ? (
+          <>
+            <Text className="text-xl font-bold uppercase tracking-widest text-accent-alt">
+              {copy.phaseTitles.waiting}
+            </Text>
+            <Text
+              accessibilityRole="header"
+              className="text-center text-4xl font-extrabold text-text"
+            >
+              {copy.presenter.scanHint}
+            </Text>
+            <JoinQr url={publicUrl} />
+            <Text className="text-center text-3xl font-bold text-accent-alt">
+              {new URL(publicUrl).host}
+            </Text>
+            {/* Only here (S11): the voting phases show the vote count instead. */}
+            <Text className="text-2xl text-text">
+              {copy.presenter.connectedDevices(connectedDevices)}
+            </Text>
+            <Text className="text-center text-xl text-muted">{copy.waiting.privacy}</Text>
+          </>
+        ) : phase === 'reveal' ? (
+          <RevealSentence />
+        ) : (
+          <Text accessibilityRole="header" className="text-center text-6xl font-extrabold text-text">
+            {copy.phaseTitles[phase]}
           </Text>
-          <Text
-            accessibilityRole="header"
-            className="text-center text-4xl font-extrabold text-text"
-          >
-            {copy.presenter.scanHint}
-          </Text>
-          <JoinQr url={publicUrl} />
-          <Text className="text-center text-3xl font-bold text-accent-alt">
-            {new URL(publicUrl).host}
-          </Text>
-          {/* Only here (S11): the voting phases show the vote count instead. */}
-          <Text className="text-2xl text-text">
-            {copy.presenter.connectedDevices(connectedDevices)}
-          </Text>
-          <Text className="text-center text-xl text-muted">{copy.waiting.privacy}</Text>
-        </>
-      ) : phase === 'reveal' ? (
-        <RevealSentence />
-      ) : (
-        <Text accessibilityRole="header" className="text-center text-6xl font-extrabold text-text">
-          {copy.phaseTitles[phase]}
-        </Text>
-      )}
-      {ballot && <VoteTally ballot={ballot} tally={tally} closed={closed} />}
-      {closed && (
-        <Text className="text-2xl font-bold text-accent-alt">{copy.presenter.closed}</Text>
-      )}
+        )}
+        {ballot && <VoteTally ballot={ballot} tally={tally} closed={closed} />}
+        {closed && (
+          <Text className="text-2xl font-bold text-accent-alt">{copy.presenter.closed}</Text>
+        )}
 
-      {askingReset ? (
-        <View className="items-center gap-4">
-          {/* An alert: it replaces the focused button, so screen readers must announce it. */}
-          <Text accessibilityRole="alert" className="text-center text-xl text-text">
-            {copy.presenter.resetQuestion}
-          </Text>
+        {askingReset ? (
+          <View className="items-center gap-4">
+            {/* An alert: it replaces the focused button, so screen readers must announce it. */}
+            <Text accessibilityRole="alert" className="text-center text-xl text-text">
+              {copy.presenter.resetQuestion}
+            </Text>
+            <View className="flex-row flex-wrap justify-center gap-3">
+              <Command
+                label={copy.presenter.resetConfirm}
+                onPress={() => run(() => backend.resetTalk(code))}
+              />
+              <Command label={copy.presenter.resetCancel} onPress={() => setAskingReset(false)} />
+            </View>
+          </View>
+        ) : (
           <View className="flex-row flex-wrap justify-center gap-3">
             <Command
-              label={copy.presenter.resetConfirm}
-              onPress={() => run(() => backend.resetTalk(code))}
+              label={copy.presenter.previous}
+              disabled={busy || index === 0}
+              onPress={() => goTo(phases[index - 1])}
             />
-            <Command label={copy.presenter.resetCancel} onPress={() => setAskingReset(false)} />
+            <Command
+              label={copy.presenter.next}
+              disabled={busy || index === phases.length - 1}
+              onPress={() => goTo(phases[index + 1])}
+            />
+            <Command
+              label={copy.presenter.close}
+              disabled={busy || !canClose}
+              onPress={() => run(() => backend.closePhase(code, phase))}
+            />
+            <Command
+              label={copy.presenter.reset}
+              disabled={busy}
+              onPress={() => setAskingReset(true)}
+            />
           </View>
-        </View>
-      ) : (
-        <View className="flex-row flex-wrap justify-center gap-3">
-          <Command
-            label={copy.presenter.previous}
-            disabled={busy || index === 0}
-            onPress={() => goTo(phases[index - 1])}
-          />
-          <Command
-            label={copy.presenter.next}
-            disabled={busy || index === phases.length - 1}
-            onPress={() => goTo(phases[index + 1])}
-          />
-          <Command
-            label={copy.presenter.close}
-            disabled={busy || !canClose}
-            onPress={() => run(() => backend.closePhase(code, phase))}
-          />
-          <Command
-            label={copy.presenter.reset}
-            disabled={busy}
-            onPress={() => setAskingReset(true)}
-          />
-        </View>
-      )}
-      {/* Always mounted: screen readers skip a live region inserted together with its text. */}
-      <Text
-        testID="command-status"
-        accessibilityLiveRegion="polite"
-        className="text-center text-xl text-accent-alt"
-      >
-        {failed ? copy.presenter.commandFailed : ''}
-      </Text>
-    </ScrollView>
+        )}
+        {/* Always mounted: screen readers skip a live region inserted together with its text. */}
+        <Text
+          testID="command-status"
+          accessibilityLiveRegion="polite"
+          className="text-center text-xl text-accent-alt"
+        >
+          {failed ? copy.presenter.commandFailed : ''}
+        </Text>
+      </ScrollView>
+      <FlyingReactions backend={backend} />
+    </View>
   );
 }
 

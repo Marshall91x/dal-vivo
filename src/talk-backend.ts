@@ -4,6 +4,11 @@ import { loadConfig } from './config';
 import { toHex } from './device-id';
 import type { BallotId, Tally } from './ballots';
 import type { Phase } from './phase';
+import { parseReactionCounts, type ReactionCounts } from './reactions';
+
+// Dedicated to reactions (DV-08): only the big screen subscribes, phones send without joining,
+// so a reaction never reaches the other phones.
+const reactionsTopic = 'reactions';
 
 export type TalkHandlers = {
   onPhaseRow: (row: unknown) => void;
@@ -30,6 +35,9 @@ export type TalkBackend = {
   fetchMyVote: (deviceId: string, ballot: BallotId) => Promise<string | null>;
   // Votes per option, for the big screen only: the server refuses it without the code (SPEC S9).
   fetchTally: (code: string, ballot: BallotId) => Promise<Tally>;
+  // Live reactions (DV-08): broadcast only, nothing is stored.
+  sendReaction: (counts: ReactionCounts) => Promise<void>;
+  listenReactions: (onReaction: (counts: ReactionCounts) => void) => () => void;
 };
 
 export function createSupabaseTalkBackend(client: SupabaseClient): TalkBackend {
@@ -38,6 +46,7 @@ export function createSupabaseTalkBackend(client: SupabaseClient): TalkBackend {
     if (error) throw error;
     return data;
   };
+  let reactionSender: RealtimeChannel | undefined;
   return {
     async fetchPhaseRow() {
       const { data, error } = await client
@@ -109,6 +118,24 @@ export function createSupabaseTalkBackend(client: SupabaseClient): TalkBackend {
       return typeof choice === 'string' ? choice : null;
     },
     fetchTally: async (code, ballot) => parseTally(await call('presenter_tally', { code, ballot })),
+    // shortcut: no server-side rate limit, a hand-written client can flood the big screen; accepted
+    // for the demo (issue #8), the 40-emoji cap keeps the screen readable.
+    sendReaction: async (counts) => {
+      // REST send without subscribing: the phone never receives the other phones' reactions.
+      reactionSender ??= client.channel(reactionsTopic);
+      const result = await reactionSender.httpSend('reaction', counts);
+      if (!result.success) throw new Error(result.error);
+    },
+    listenReactions(onReaction) {
+      const channel = client
+        .channel(reactionsTopic)
+        .on('broadcast', { event: 'reaction' }, ({ payload }: { payload: unknown }) => {
+          const counts = parseReactionCounts(payload);
+          if (counts) onReaction(counts);
+        })
+        .subscribe();
+      return () => void client.removeChannel(channel);
+    },
   };
 }
 

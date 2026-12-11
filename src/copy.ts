@@ -94,4 +94,9 @@ export const copy = {
     invalidLink: 'Link presentatore non valido',
     commandFailed: 'Comando non riuscito, riprova',
   },
+  // Live reactions (DV-08), on the phone.
+  reactions: {
+    bar: 'Reazioni',
+    send: (emoji: string) => `Invia ${emoji}`,
+  },
 } as const;
