@@ -4,6 +4,7 @@ import { loadConfig } from './config';
 import { toHex } from './device-id';
 import type { BallotId, Tally } from './ballots';
 import type { Phase } from './phase';
+import { parseReaction, type Reaction } from './reactions';
 
 export type TalkHandlers = {
   onPhaseRow: (row: unknown) => void;
@@ -11,6 +12,7 @@ export type TalkHandlers = {
   // database feed is ready: the moments to re-read the phase.
   onSubscribed: () => void;
   onConnectedDevicesChange: (count: number) => void;
+  onReaction?: (reaction: Reaction) => void;
 };
 
 // The narrow seam between the screens and Supabase, so the sync logic is testable without network.
@@ -30,6 +32,8 @@ export type TalkBackend = {
   fetchMyVote: (deviceId: string, ballot: BallotId) => Promise<string | null>;
   // Votes per option, for the big screen only: the server refuses it without the code (SPEC S9).
   fetchTally: (code: string, ballot: BallotId) => Promise<Tally>;
+  // A Realtime broadcast on the connected channel: nothing is stored (DV-08).
+  sendReaction: (reaction: Reaction) => void;
 };
 
 export function createSupabaseTalkBackend(client: SupabaseClient): TalkBackend {
@@ -38,6 +42,8 @@ export function createSupabaseTalkBackend(client: SupabaseClient): TalkBackend {
     if (error) throw error;
     return data;
   };
+  // The channel of the open connection, used to broadcast reactions.
+  let current: RealtimeChannel | undefined;
   return {
     async fetchPhaseRow() {
       const { data, error } = await client
@@ -60,6 +66,7 @@ export function createSupabaseTalkBackend(client: SupabaseClient): TalkBackend {
           key === null ? undefined : { config: { presence: { key } } },
         );
         channel = joined;
+        current = joined;
         joined
           .on(
             'postgres_changes',
@@ -72,6 +79,10 @@ export function createSupabaseTalkBackend(client: SupabaseClient): TalkBackend {
             if (typeof message !== 'object' || message === null) return;
             const { extension, status } = message as Record<string, unknown>;
             if (extension === 'postgres_changes' && status === 'ok') handlers.onSubscribed();
+          })
+          .on('broadcast', { event: 'reaction' }, (message: { payload?: unknown }) => {
+            const reaction = parseReaction(message.payload);
+            if (reaction) handlers.onReaction?.(reaction);
           })
           // shortcut: anyone with the publishable key can join and inflate the count; accepted as
           // cosmetic, it decides nothing (DV-03).
@@ -86,6 +97,7 @@ export function createSupabaseTalkBackend(client: SupabaseClient): TalkBackend {
       });
       return () => {
         closed = true;
+        if (current === channel) current = undefined;
         if (channel) void client.removeChannel(channel);
       };
     },
@@ -109,6 +121,9 @@ export function createSupabaseTalkBackend(client: SupabaseClient): TalkBackend {
       return typeof choice === 'string' ? choice : null;
     },
     fetchTally: async (code, ballot) => parseTally(await call('presenter_tally', { code, ballot })),
+    sendReaction: (reaction) => {
+      void current?.send({ type: 'broadcast', event: 'reaction', payload: { emoji: reaction } });
+    },
   };
 }
 

@@ -14,6 +14,9 @@ export const copy = {
     privacy: 'Voti anonimi, cancellati dopo il talk',
   },
   connecting: 'Collegamento in corso',
+  reactions: {
+    send: (emoji: string) => `Invia la reazione ${emoji}`,
+  },
   // Phase titles, shown on the presenter's big screen.
   phaseTitles: {
     waiting: 'Attesa',
