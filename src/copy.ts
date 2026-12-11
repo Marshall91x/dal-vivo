@@ -37,7 +37,7 @@ export const copy = {
   // Candidates vote (SPEC S10): the report card of the 27/11 experiment, values per option key.
   // Option keys match the votes migration.
   candidates: {
-    question: 'Chi assumereste?',
+    question: 'Chi scegliereste?',
     options: {
       candidate_1: 'Candidato 1',
       candidate_2: 'Candidato 2',
