@@ -14,6 +14,7 @@ jest.mock('./src/talk-backend', () => ({
     fetchPhaseRow: () => new Promise(() => undefined),
     connect: () => () => undefined,
     checkPresenterCode: mockCheckPresenterCode,
+    listenReactions: () => () => undefined,
   }),
 }));
 

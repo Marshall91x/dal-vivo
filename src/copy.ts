@@ -9,6 +9,9 @@ const buildStats = { agents: 81, hours: 10.5, reviewRounds: 23 };
 // All user-facing Italian copy lives here (AGENTS.md §1).
 export const copy = {
   appName: brand.name,
+  reactions: {
+    send: (emoji: string) => `Manda ${emoji}`,
+  },
   waiting: {
     title: 'Il talk sta per iniziare',
     privacy: 'Voti anonimi, cancellati dopo il talk',
