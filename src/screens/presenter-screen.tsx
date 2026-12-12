@@ -11,6 +11,7 @@ import type { TalkBackend } from '../talk-backend';
 import brand from '../theme/brand.json';
 import { useTalk } from '../use-talk';
 import { ConnectingScreen } from './connecting-screen';
+import { FlyingReactions } from './flying-reactions';
 import { RevealSentence } from './reveal-screen';
 
 // Retry delay for a code check that failed for the network.
@@ -63,7 +64,12 @@ export function PresenterScreen({ backend, code, publicUrl, onInvalidCode }: Pro
       </View>
     );
   }
-  return <PresenterConsole backend={backend} code={code} publicUrl={publicUrl} />;
+  return (
+    <View className="flex-1">
+      <PresenterConsole backend={backend} code={code} publicUrl={publicUrl} />
+      <FlyingReactions backend={backend} />
+    </View>
+  );
 }
 
 function PresenterConsole({ backend, code, publicUrl }: Omit<Props, 'onInvalidCode'>) {
