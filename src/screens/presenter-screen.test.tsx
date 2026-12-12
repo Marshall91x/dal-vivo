@@ -549,3 +549,71 @@ describe('PresenterScreen', () => {
     expect(screen.queryByText(copy.presenter.commandFailed)).toBeNull();
   });
 });
+
+describe('live reactions on the big screen', () => {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => jest.useRealTimers());
+
+  const flying = (emoji: string) => screen.queryAllByText(emoji).length;
+
+  it('flies over the whole screen, on top of everything, without blocking the buttons', async () => {
+    await presenter({ phase: 'waiting', revision: 0, closed: false });
+
+    expect(screen.getByTestId('reaction-overlay')).toHaveStyle({
+      position: 'absolute',
+      top: 0,
+      left: 0,
+      right: 0,
+      bottom: 0,
+      pointerEvents: 'none',
+      overflow: 'hidden',
+    });
+  });
+
+  it('flies one emoji per tap and removes each only at the end of its flight', async () => {
+    const { react, live } = await presenter({ phase: 'waiting', revision: 0, closed: false });
+
+    await act(async () => react({ '🔥': 3 }));
+    expect(flying('🔥')).toBe(3);
+
+    await act(async () => jest.advanceTimersByTime(2000));
+    // Every kind of redraw of the big screen, mid-flight.
+    await act(async () => react({ '❤️': 1 }));
+    await act(async () => live().onConnectedDevicesChange(7));
+    await act(async () => live().onPhaseRow({ phase: 'survey', revision: 1, closed: false }));
+    expect(flying('🔥')).toBe(3);
+
+    // The latest one leaves at 500 ms and flies at most 4 s: restarted at 2 s it would still fly.
+    await act(async () => jest.advanceTimersByTime(2600));
+    expect(flying('🔥')).toBe(0);
+    expect(flying('❤️')).toBe(1);
+
+    await act(async () => jest.advanceTimersByTime(2000));
+    expect(flying('❤️')).toBe(0);
+  });
+
+  it('flies at most 40 emoji at once and drops the rest', async () => {
+    const { react } = await presenter({ phase: 'waiting', revision: 0, closed: false });
+
+    for (let i = 0; i < 5; i++) await act(async () => react({ '👏': 10 }));
+
+    expect(flying('👏')).toBe(40);
+  });
+
+  it('never redraws the QR, the counts or the buttons for a reaction', async () => {
+    const { react } = await presenter({ phase: 'waiting', revision: 0, closed: false });
+    const qrRenders = jest.mocked(renderSVG).mock.calls.length;
+
+    await act(async () => react({ '😂': 2 }));
+
+    expect(jest.mocked(renderSVG).mock.calls.length).toBe(qrRenders);
+  });
+
+  it('stops listening when the big screen goes away', async () => {
+    const { stopReactions } = await presenter({ phase: 'waiting', revision: 0, closed: false });
+
+    await act(async () => screen.unmount());
+
+    expect(stopReactions).toHaveBeenCalled();
+  });
+});

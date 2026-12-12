@@ -84,4 +84,50 @@ describe('TalkScreen', () => {
     await act(async () => fireEvent.press(screen.getByRole('radio', { name: 'Candidato 1' })));
     expect(backend.castVote).toHaveBeenLastCalledWith('device-1', 'candidates', 'candidate_1');
   });
+
+  describe('reaction bar', () => {
+    const reaction = (emoji: keyof typeof copy.reactions.labels) =>
+      screen.getByRole('button', { name: copy.reactions.labels[emoji] });
+
+    it('is hidden while waiting', async () => {
+      const { backend } = fakeTalkBackend([{ phase: 'waiting', revision: 0, closed: false }]);
+      await render(<TalkScreen backend={backend} deviceId="device-1" />);
+      await act(async () => {});
+
+      expect(screen.queryByRole('button', { name: copy.reactions.labels['🔥'] })).toBeNull();
+    });
+
+    it.each(['survey', 'candidates', 'reveal'])(
+      'shows the five emoji in the %s phase',
+      async (phase) => {
+        const { backend } = fakeTalkBackend([{ phase, revision: 1, closed: false }]);
+        await render(<TalkScreen backend={backend} deviceId="device-1" />);
+        await act(async () => {});
+
+        for (const emoji of ['👏', '🔥', '🤯', '😂', '❤️'] as const) {
+          expect(reaction(emoji)).toBeOnTheScreen();
+        }
+      },
+    );
+
+    it('sends the taps grouped, never more than one message every 500 ms', async () => {
+      jest.useFakeTimers();
+      const { backend } = fakeTalkBackend([{ phase: 'reveal', revision: 1, closed: false }]);
+      await render(<TalkScreen backend={backend} deviceId="device-1" />);
+      await act(async () => {});
+
+      fireEvent.press(reaction('🔥'));
+      fireEvent.press(reaction('🔥'));
+      fireEvent.press(reaction('🔥'));
+      fireEvent.press(reaction('❤️'));
+      expect(backend.sendReactions.mock.calls).toEqual([[{ '🔥': 1 }]]);
+
+      await act(async () => jest.advanceTimersByTime(500));
+      expect(backend.sendReactions).toHaveBeenLastCalledWith({
+        '🔥': 2,
+        '❤️': 1,
+      });
+      jest.useRealTimers();
+    });
+  });
 });

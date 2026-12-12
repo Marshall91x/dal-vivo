@@ -1,5 +1,6 @@
 import type { BallotId, Tally } from '../ballots';
 import type { Phase } from '../phase';
+import type { ReactionCounts } from '../reactions';
 import type { TalkBackend, TalkHandlers } from '../talk-backend';
 
 // Test double for the Supabase seam: reads return the queued rows, `live()` drives realtime.
@@ -7,6 +8,8 @@ export function fakeTalkBackend(rows: unknown[] = []) {
   const reads = [...rows];
   let handlers: TalkHandlers | undefined;
   const disconnect = jest.fn();
+  let onReactions: ((counts: ReactionCounts) => void) | undefined;
+  const stopReactions = jest.fn();
   const backend = {
     fetchPhaseRow: jest.fn(() => Promise.resolve(reads.shift())),
     connect: jest.fn((_deviceId: string | null, next: TalkHandlers) => {
@@ -22,10 +25,20 @@ export function fakeTalkBackend(rows: unknown[] = []) {
       (_deviceId: string, _ballot: BallotId): Promise<string | null> => Promise.resolve(null),
     ),
     fetchTally: jest.fn((_code: string, _ballot: BallotId): Promise<Tally> => Promise.resolve({})),
+    sendReactions: jest.fn((_counts: ReactionCounts) => undefined),
+    listenReactions: jest.fn((next: (counts: ReactionCounts) => void) => {
+      onReactions = next;
+      return stopReactions;
+    }),
   } satisfies TalkBackend;
   const live = () => {
     if (!handlers) throw new Error('not connected');
     return handlers;
   };
-  return { backend, disconnect, live };
+  // Delivers a reactions broadcast to the big screen.
+  const react = (counts: ReactionCounts) => {
+    if (!onReactions) throw new Error('not listening');
+    onReactions(counts);
+  };
+  return { backend, disconnect, live, react, stopReactions };
 }

@@ -4,6 +4,11 @@ import { loadConfig } from './config';
 import { toHex } from './device-id';
 import type { BallotId, Tally } from './ballots';
 import type { Phase } from './phase';
+import { parseReactions, type ReactionCounts } from './reactions';
+
+// Reactions travel apart from the talk channel: only the big screen subscribes, so a tap never
+// reaches the other phones (DV-08).
+const reactionsTopic = 'reactions';
 
 export type TalkHandlers = {
   onPhaseRow: (row: unknown) => void;
@@ -30,6 +35,10 @@ export type TalkBackend = {
   fetchMyVote: (deviceId: string, ballot: BallotId) => Promise<string | null>;
   // Votes per option, for the big screen only: the server refuses it without the code (SPEC S9).
   fetchTally: (code: string, ballot: BallotId) => Promise<Tally>;
+  // Live reactions (DV-08), broadcast only, nothing stored. Phones send without subscribing.
+  sendReactions: (counts: ReactionCounts) => void;
+  // The big screen's side; returns the unsubscribe.
+  listenReactions: (onReactions: (counts: ReactionCounts) => void) => () => void;
 };
 
 export function createSupabaseTalkBackend(client: SupabaseClient): TalkBackend {
@@ -109,6 +118,23 @@ export function createSupabaseTalkBackend(client: SupabaseClient): TalkBackend {
       return typeof choice === 'string' ? choice : null;
     },
     fetchTally: async (code, ballot) => parseTally(await call('presenter_tally', { code, ballot })),
+    // Fire and forget: a lost reaction is not worth an error on the phone.
+    sendReactions(counts) {
+      client
+        .channel(reactionsTopic)
+        .httpSend('reactions', counts)
+        .catch(() => undefined);
+    },
+    listenReactions(onReactions) {
+      const channel = client
+        .channel(reactionsTopic)
+        .on('broadcast', { event: 'reactions' }, ({ payload }: { payload: unknown }) => {
+          const counts = parseReactions(payload);
+          if (counts) onReactions(counts);
+        })
+        .subscribe();
+      return () => void client.removeChannel(channel);
+    },
   };
 }
 

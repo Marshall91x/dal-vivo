@@ -29,6 +29,7 @@ function fakeClient(read: Result, rpcResult: Result = { data: null, error: null 
     subscribe: jest.Mock;
     presenceState: () => Record<string, unknown[]>;
     track: jest.Mock;
+    httpSend: jest.Mock;
   };
   const channel: FakeChannel = {
     on: jest.fn((type: string, filter: { event?: string }, listener: Listener): FakeChannel => {
@@ -41,6 +42,7 @@ function fakeClient(read: Result, rpcResult: Result = { data: null, error: null 
     }),
     presenceState: () => presence,
     track: jest.fn(() => Promise.resolve('ok')),
+    httpSend: jest.fn(() => Promise.resolve({ success: true })),
   };
   type FakeQuery = { select: jest.Mock; eq: jest.Mock; single: jest.Mock };
   const query: FakeQuery = {
@@ -196,6 +198,51 @@ describe('createSupabaseTalkBackend', () => {
     digest.mockRestore();
 
     expect(fake.client.channel).not.toHaveBeenCalled();
+  });
+});
+
+describe('live reactions', () => {
+  const backendWith = () => {
+    const fake = fakeClient({ data: null, error: null });
+    return { fake, backend: createSupabaseTalkBackend(fake.client as unknown as SupabaseClient) };
+  };
+
+  it('sends over HTTP on the dedicated channel, without subscribing to it', () => {
+    const { fake, backend } = backendWith();
+
+    backend.sendReactions({ '🔥': 4 });
+    backend.sendReactions({ '👏': 1 });
+
+    expect(fake.client.channel).toHaveBeenCalledWith('reactions');
+    expect(fake.channel.httpSend).toHaveBeenCalledWith('reactions', { '🔥': 4 });
+    expect(fake.channel.httpSend).toHaveBeenCalledWith('reactions', { '👏': 1 });
+    expect(fake.channel.subscribe).not.toHaveBeenCalled();
+    expect(fake.channel.on).not.toHaveBeenCalled();
+  });
+
+  it('ignores a failed send: a reaction is never worth an error on the phone', async () => {
+    const { fake, backend } = backendWith();
+    fake.channel.httpSend.mockRejectedValue(new Error('offline'));
+
+    backend.sendReactions({ '🔥': 1 });
+    await act(async () => {});
+  });
+
+  it('listens on the dedicated channel and forwards only valid payloads', () => {
+    const { fake, backend } = backendWith();
+    const onReactions = jest.fn();
+
+    const stop = backend.listenReactions(onReactions);
+    fake.emit('broadcast:reactions', { payload: { '🔥': 2 } });
+    fake.emit('broadcast:reactions', { payload: { '💩': 2 } });
+    fake.emit('broadcast:reactions', { payload: { '🔥': 50 } });
+
+    expect(fake.client.channel).toHaveBeenCalledWith('reactions');
+    expect(fake.channel.subscribe).toHaveBeenCalled();
+    expect(onReactions.mock.calls).toEqual([[{ '🔥': 2 }]]);
+
+    stop();
+    expect(fake.client.removeChannel).toHaveBeenCalledWith(fake.channel);
   });
 });
 

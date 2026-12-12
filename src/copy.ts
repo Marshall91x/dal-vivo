@@ -75,6 +75,17 @@ export const copy = {
     failed: 'Voto non registrato, riprova',
     closed: 'Votazione chiusa',
   },
+  // Live reactions (DV-08): spoken names of the five emoji, keyed by the emoji sent.
+  reactions: {
+    bar: 'Reazioni',
+    labels: {
+      '👏': 'Applauso',
+      '🔥': 'Fuoco',
+      '🤯': 'Testa che esplode',
+      '😂': 'Risata',
+      '❤️': 'Cuore',
+    },
+  },
   // Presenter view on the big screen (SPEC S2, S4, S11).
   presenter: {
     logo: 'Software Industriale',
