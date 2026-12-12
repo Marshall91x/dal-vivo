@@ -83,6 +83,8 @@ export const copy = {
       count === 1 ? '1 persona collegata' : `${count} persone collegate`,
     closed: 'Fase chiusa',
     votes: (count: number) => (count === 1 ? '1 voto' : `${count} voti`),
+    // Under the vote count: the most devices connected during the phase.
+    ofConnected: (count: number) => (count === 1 ? 'su 1 collegato' : `su ${count} collegati`),
     optionShare: (label: string, percent: number) => `${label}: ${percent}%`,
     previous: 'Fase precedente',
     next: 'Fase successiva',

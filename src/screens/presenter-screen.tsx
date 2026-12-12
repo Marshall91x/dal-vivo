@@ -73,6 +73,7 @@ function PresenterConsole({ backend, code, publicUrl }: Omit<Props, 'onInvalidCo
   const [failed, setFailed] = useState(false);
   const ballot = phase === null ? undefined : ballots[phase];
   const tally = useTally(backend, code, ballot?.id, closed);
+  const peakConnected = usePeak(connectedDevices, phase);
   // One command at a time. Safety comes from the server, which refuses a command sent from a
   // stale phase; this only keeps the screen readable while a command is in flight.
   const [busy, setBusy] = useState(false);
@@ -127,7 +128,7 @@ function PresenterConsole({ backend, code, publicUrl }: Omit<Props, 'onInvalidCo
           <Text className="text-center text-3xl font-bold text-accent-alt">
             {new URL(publicUrl).host}
           </Text>
-          {/* Only here (S11): the voting phases show the vote count instead. */}
+          {/* S11: the voting phases show it only as the peak under the vote count. */}
           <Text className="text-2xl text-text">
             {copy.presenter.connectedDevices(connectedDevices)}
           </Text>
@@ -140,7 +141,9 @@ function PresenterConsole({ backend, code, publicUrl }: Omit<Props, 'onInvalidCo
           {copy.phaseTitles[phase]}
         </Text>
       )}
-      {ballot && <VoteTally ballot={ballot} tally={tally} closed={closed} />}
+      {ballot && (
+        <VoteTally ballot={ballot} tally={tally} closed={closed} connected={peakConnected} />
+      )}
       {closed && (
         <Text className="text-2xl font-bold text-accent-alt">{copy.presenter.closed}</Text>
       )}
@@ -223,13 +226,34 @@ function useTally(
   return last && last.ballot === ballot ? last.tally : {};
 }
 
+// The highest value seen since the phase began: a phone that voted and then slept still counts.
+// shortcut: reloading the big screen restarts the peak from the devices connected now.
+function usePeak(value: number, phase: Phase | null) {
+  const [peak, setPeak] = useState({ phase, value });
+  const next = peak.phase === phase ? Math.max(peak.value, value) : value;
+  // Adjusting state while rendering: React re-renders at once, before painting.
+  if (peak.phase !== phase || peak.value !== next) setPeak({ phase, value: next });
+  return next;
+}
+
 // Live count while the phase is open, the split only once it is closed (SPEC S9).
-function VoteTally({ ballot, tally, closed }: { ballot: Ballot; tally: Tally; closed: boolean }) {
+function VoteTally({
+  ballot,
+  tally,
+  closed,
+  connected,
+}: {
+  ballot: Ballot;
+  tally: Tally;
+  closed: boolean;
+  connected: number;
+}) {
   const total = ballot.options.reduce((sum, { id }) => sum + (tally[id] ?? 0), 0);
   return (
     <View className="w-full max-w-3xl items-center gap-4">
       <Text className="text-center text-3xl text-text">{ballot.question}</Text>
       <Text className="text-4xl font-extrabold text-accent-alt">{copy.presenter.votes(total)}</Text>
+      <Text className="text-2xl text-text">{copy.presenter.ofConnected(connected)}</Text>
       {closed &&
         ballot.options.map(({ id, label }) => {
           const percent = total === 0 ? 0 : Math.round(((tally[id] ?? 0) / total) * 100);

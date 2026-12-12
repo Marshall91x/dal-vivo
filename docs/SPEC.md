@@ -14,7 +14,7 @@ App web (Expo/React Native, export web) usata dal pubblico del talk tramite QR. 
 | S6 | Identità «Software Industriale» delle slide (DV-09): tema scuro con grigi e accento rosso, rosso chiaro per i testi rossi (contrasto AA), font Inter. Logo solo sullo schermo grande, mai sui telefoni. Mobile-first: bottoni grandi, una domanda per schermata. Testi in italiano. |
 | S7 | Pagina di attesa: «Voti anonimi, cancellati dopo il talk». Progetto Supabase, repo GitHub e progetto Vercel cancellati entro il 29/12 (S24). |
 | S8 | < 150 persone: realtime Supabase (piano free, limite 200 connessioni). |
-| S9 | Telefono: solo lo stato del proprio voto («Voto registrato ✓», «Voto non registrato, riprova», «Votazione chiusa»), mai i risultati. Schermo grande: conteggio voti in diretta, percentuali solo alla chiusura della fase. |
+| S9 | Telefono: solo lo stato del proprio voto («Voto registrato ✓», «Voto non registrato, riprova», «Votazione chiusa»), mai i risultati. Schermo grande: conteggio voti in diretta «N voti su M collegati» (M è il massimo di telefoni collegati durante la fase), percentuali solo alla chiusura della fase. |
 | S10 | Voto candidati: due card con la pagella reale (vedi sotto). |
 | S11 | Schermo grande in `attesa`: QR enorme, contatore persone collegate, frase sui dati. |
 | S12 | Rivelazione: testo fisso «Questa app l'hanno costruita N agenti in X ore, con Y giri di revisione» con numeri reali inseriti a fine costruzione. |
