@@ -375,6 +375,19 @@ describe('PresenterScreen', () => {
       expect(screen.getByLabelText('Candidato 2: 75%')).toBeOnTheScreen();
     });
 
+    it('sets the votes against the most devices connected during the phase', async () => {
+      const { live } = await presenter({ phase: 'survey', revision: 1, closed: false });
+
+      await act(async () => live().onConnectedDevicesChange(5));
+      // A phone that voted and then locked its screen leaves the count, not the votes.
+      await act(async () => live().onConnectedDevicesChange(3));
+      expect(screen.getByText(copy.presenter.ofConnected(5))).toBeOnTheScreen();
+
+      // A new phase starts from the devices connected now.
+      await act(async () => live().onPhaseRow({ phase: 'candidates', revision: 2, closed: false }));
+      expect(screen.getByText(copy.presenter.ofConnected(3))).toBeOnTheScreen();
+    });
+
     it('shows zero percent everywhere when nobody voted', async () => {
       await presenter({ phase: 'survey', revision: 1, closed: true });
 
