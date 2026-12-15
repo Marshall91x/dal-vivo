@@ -4,6 +4,10 @@ import { loadConfig } from './config';
 import { toHex } from './device-id';
 import type { BallotId, Tally } from './ballots';
 import type { Phase } from './phase';
+import { parseReactionBatch, type ReactionBatch } from './reactions';
+
+// Dedicated to reactions, so phones send them without receiving everyone else's (DV-08).
+const reactionsChannel = 'reactions';
 
 export type TalkHandlers = {
   onPhaseRow: (row: unknown) => void;
@@ -30,6 +34,10 @@ export type TalkBackend = {
   fetchMyVote: (deviceId: string, ballot: BallotId) => Promise<string | null>;
   // Votes per option, for the big screen only: the server refuses it without the code (SPEC S9).
   fetchTally: (code: string, ballot: BallotId) => Promise<Tally>;
+  // Live reactions (DV-08): phones send over HTTP without subscribing; only the big screen listens.
+  // shortcut: no server-side rate limit, a hand-written client can flood; accepted on 11/12 (DV-08).
+  sendReactions: (batch: ReactionBatch) => Promise<void>;
+  listenReactions: (onBatch: (batch: ReactionBatch) => void) => () => void;
 };
 
 export function createSupabaseTalkBackend(client: SupabaseClient): TalkBackend {
@@ -109,6 +117,25 @@ export function createSupabaseTalkBackend(client: SupabaseClient): TalkBackend {
       return typeof choice === 'string' ? choice : null;
     },
     fetchTally: async (code, ballot) => parseTally(await call('presenter_tally', { code, ballot })),
+    sendReactions: async (batch) => {
+      const channel = client.channel(reactionsChannel);
+      try {
+        const result = await channel.httpSend('reaction', batch);
+        if (!result.success) throw new Error(result.error);
+      } finally {
+        void client.removeChannel(channel);
+      }
+    },
+    listenReactions(onBatch) {
+      const channel = client
+        .channel(reactionsChannel)
+        .on('broadcast', { event: 'reaction' }, ({ payload }: { payload: unknown }) => {
+          const batch = parseReactionBatch(payload);
+          if (batch) onBatch(batch);
+        })
+        .subscribe();
+      return () => void client.removeChannel(channel);
+    },
   };
 }
 

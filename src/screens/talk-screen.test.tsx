@@ -85,3 +85,17 @@ describe('TalkScreen', () => {
     expect(backend.castVote).toHaveBeenLastCalledWith('device-1', 'candidates', 'candidate_1');
   });
 });
+
+describe('TalkScreen reactions', () => {
+  it('shows the reaction bar in every phase but waiting, and sends a tap', async () => {
+    const { backend, live } = fakeTalkBackend([{ phase: 'waiting', revision: 0, closed: false }]);
+    await render(<TalkScreen backend={backend} deviceId="device-1" />);
+    await act(async () => {});
+    expect(screen.queryByLabelText(copy.reactions.send('🔥'))).toBeNull();
+
+    await act(async () => live().onPhaseRow({ phase: 'reveal', revision: 1, closed: false }));
+    fireEvent.press(screen.getByLabelText(copy.reactions.send('🔥')));
+
+    expect(backend.sendReactions).toHaveBeenCalledWith({ '🔥': 1 });
+  });
+});

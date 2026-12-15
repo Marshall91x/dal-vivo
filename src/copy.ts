@@ -70,6 +70,10 @@ export const copy = {
     rowSpoken: (label: string, value: string) => `${label}: ${value}`,
   },
   // Phones never see results, only the fate of their own vote (SPEC S9).
+  reactions: {
+    bar: 'Reazioni',
+    send: (emoji: string) => `Invia ${emoji}`,
+  },
   vote: {
     saved: 'Voto registrato ✓',
     failed: 'Voto non registrato, riprova',
