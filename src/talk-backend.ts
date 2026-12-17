@@ -1,9 +1,14 @@
-import { createClient, type RealtimeChannel, type SupabaseClient } from '@supabase/supabase-js';
+import {
+  createClient,
+  type RealtimeChannel,
+  type SupabaseClient,
+} from "@supabase/supabase-js";
 
-import { loadConfig } from './config';
-import { toHex } from './device-id';
-import type { BallotId, Tally } from './ballots';
-import type { Phase } from './phase';
+import { loadConfig } from "./config";
+import { toHex } from "./device-id";
+import type { BallotId, Tally } from "./ballots";
+import type { Phase } from "./phase";
+import { parseReactions, type ReactionCounts } from "./reactions";
 
 export type TalkHandlers = {
   onPhaseRow: (row: unknown) => void;
@@ -25,15 +30,30 @@ export type TalkBackend = {
   closePhase: (code: string, from: Phase) => Promise<void>;
   resetTalk: (code: string) => Promise<void>;
   // Votes (SPEC S3): the server refuses a vote unless its ballot is the open phase.
-  castVote: (deviceId: string, ballot: BallotId, choice: string) => Promise<void>;
+  castVote: (
+    deviceId: string,
+    ballot: BallotId,
+    choice: string,
+  ) => Promise<void>;
   // The device's own vote, so a reloaded phone shows it again; null when it has not voted.
   fetchMyVote: (deviceId: string, ballot: BallotId) => Promise<string | null>;
   // Votes per option, for the big screen only: the server refuses it without the code (SPEC S9).
   fetchTally: (code: string, ballot: BallotId) => Promise<Tally>;
+  // Live reactions (DV-08): phones send on a dedicated channel without subscribing, so they never
+  // receive the others' reactions; only the big screen listens.
+  sendReactions: (counts: ReactionCounts) => Promise<void>;
+  listenReactions: (
+    onReactions: (counts: ReactionCounts) => void,
+  ) => () => void;
 };
 
+const reactionsChannel = "reactions";
+
 export function createSupabaseTalkBackend(client: SupabaseClient): TalkBackend {
-  const call = async (fn: string, args: Record<string, string>): Promise<unknown> => {
+  const call = async (
+    fn: string,
+    args: Record<string, string>,
+  ): Promise<unknown> => {
     const { data, error } = await client.rpc(fn, args);
     if (error) throw error;
     return data;
@@ -41,9 +61,9 @@ export function createSupabaseTalkBackend(client: SupabaseClient): TalkBackend {
   return {
     async fetchPhaseRow() {
       const { data, error } = await client
-        .from('talk_phase')
-        .select('phase, revision, closed')
-        .eq('id', 1)
+        .from("talk_phase")
+        .select("phase, revision, closed")
+        .eq("id", 1)
         .single();
       if (error) throw error;
       return data;
@@ -51,35 +71,39 @@ export function createSupabaseTalkBackend(client: SupabaseClient): TalkBackend {
     connect(deviceId, handlers) {
       let channel: RealtimeChannel | undefined;
       let closed = false;
-      const presenceKey = deviceId === null ? Promise.resolve(null) : presenceKeyFor(deviceId);
+      const presenceKey =
+        deviceId === null ? Promise.resolve(null) : presenceKeyFor(deviceId);
       void presenceKey.then((key) => {
         if (closed) return;
         // Keyed per device so several tabs on one phone count once (SPEC S11).
         const joined = client.channel(
-          'talk',
+          "talk",
           key === null ? undefined : { config: { presence: { key } } },
         );
         channel = joined;
         joined
           .on(
-            'postgres_changes',
-            { event: 'UPDATE', schema: 'public', table: 'talk_phase' },
+            "postgres_changes",
+            { event: "UPDATE", schema: "public", table: "talk_phase" },
             (change) => handlers.onPhaseRow(change.new),
           )
           // On a cold start the database feed is ready after the join: a change in between is never
           // delivered, so re-read when the server confirms it.
-          .on('system', {}, (message: unknown) => {
-            if (typeof message !== 'object' || message === null) return;
+          .on("system", {}, (message: unknown) => {
+            if (typeof message !== "object" || message === null) return;
             const { extension, status } = message as Record<string, unknown>;
-            if (extension === 'postgres_changes' && status === 'ok') handlers.onSubscribed();
+            if (extension === "postgres_changes" && status === "ok")
+              handlers.onSubscribed();
           })
           // shortcut: anyone with the publishable key can join and inflate the count; accepted as
           // cosmetic, it decides nothing (DV-03).
-          .on('presence', { event: 'sync' }, () =>
-            handlers.onConnectedDevicesChange(Object.keys(joined.presenceState()).length),
+          .on("presence", { event: "sync" }, () =>
+            handlers.onConnectedDevicesChange(
+              Object.keys(joined.presenceState()).length,
+            ),
           )
           .subscribe((status) => {
-            if (status !== 'SUBSCRIBED') return;
+            if (status !== "SUBSCRIBED") return;
             handlers.onSubscribed();
             if (key !== null) void joined.track({});
           });
@@ -90,25 +114,50 @@ export function createSupabaseTalkBackend(client: SupabaseClient): TalkBackend {
       };
     },
     // Anything but a literal true is a wrong code: the server answers a boolean.
-    checkPresenterCode: async (code) => (await call('presenter_check', { code })) === true,
+    checkPresenterCode: async (code) =>
+      (await call("presenter_check", { code })) === true,
     setPhase: async (code, from, to) => {
-      await call('presenter_set_phase', { code, from_phase: from, next_phase: to });
+      await call("presenter_set_phase", {
+        code,
+        from_phase: from,
+        next_phase: to,
+      });
     },
     closePhase: async (code, from) => {
-      await call('presenter_close_phase', { code, from_phase: from });
+      await call("presenter_close_phase", { code, from_phase: from });
     },
     resetTalk: async (code) => {
-      await call('presenter_reset', { code });
+      await call("presenter_reset", { code });
     },
     castVote: async (deviceId, ballot, choice) => {
-      await call('cast_vote', { device_id: deviceId, ballot, choice });
+      await call("cast_vote", { device_id: deviceId, ballot, choice });
     },
     // Anything but a string means no vote: the server answers text or null.
     fetchMyVote: async (deviceId, ballot) => {
-      const choice = await call('my_vote', { device_id: deviceId, ballot });
-      return typeof choice === 'string' ? choice : null;
+      const choice = await call("my_vote", { device_id: deviceId, ballot });
+      return typeof choice === "string" ? choice : null;
     },
-    fetchTally: async (code, ballot) => parseTally(await call('presenter_tally', { code, ballot })),
+    fetchTally: async (code, ballot) =>
+      parseTally(await call("presenter_tally", { code, ballot })),
+    // shortcut: no server-side rate limit; a hand-written client could flood the big screen
+    // (accepted for the demo, the 40-emoji cap keeps it readable). Open decision, see the PR.
+    sendReactions: async (counts) => {
+      await client.channel(reactionsChannel).httpSend("reaction", counts);
+    },
+    listenReactions(onReactions) {
+      const channel = client
+        .channel(reactionsChannel)
+        .on(
+          "broadcast",
+          { event: "reaction" },
+          (message: { payload?: unknown }) => {
+            const counts = parseReactions(message.payload);
+            if (counts) onReactions(counts);
+          },
+        )
+        .subscribe();
+      return () => void client.removeChannel(channel);
+    },
   };
 }
 
@@ -117,9 +166,10 @@ function parseTally(rows: unknown): Tally {
   const tally: Tally = {};
   if (!Array.isArray(rows)) return tally;
   for (const row of rows as unknown[]) {
-    if (typeof row !== 'object' || row === null) continue;
+    if (typeof row !== "object" || row === null) continue;
     const { choice, votes } = row as Record<string, unknown>;
-    if (typeof choice === 'string' && typeof votes === 'number') tally[choice] = votes;
+    if (typeof choice === "string" && typeof votes === "number")
+      tally[choice] = votes;
   }
   return tally;
 }
@@ -129,10 +179,13 @@ function parseTally(rows: unknown): Tally {
 // library default, and the server assigns a random key per connection: the tab still counts.
 export async function presenceKeyFor(deviceId: string): Promise<string> {
   try {
-    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(deviceId));
+    const digest = await crypto.subtle.digest(
+      "SHA-256",
+      new TextEncoder().encode(deviceId),
+    );
     return toHex(new Uint8Array(digest));
   } catch {
-    return '';
+    return "";
   }
 }
 
@@ -143,7 +196,9 @@ export function getTalkBackend(): TalkBackend {
   if (!defaultBackend) {
     const { supabaseUrl, supabaseKey } = loadConfig();
     defaultBackend = createSupabaseTalkBackend(
-      createClient(supabaseUrl, supabaseKey, { auth: { persistSession: false } }),
+      createClient(supabaseUrl, supabaseKey, {
+        auth: { persistSession: false },
+      }),
     );
   }
   return defaultBackend;

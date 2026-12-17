@@ -7,15 +7,16 @@ export type AppConfig = {
 
 function required(env: Env, name: string): string {
   const value = env[name]?.trim();
-  if (!value) throw new Error(`Missing environment variable ${name} (see .env.example)`);
+  if (!value)
+    throw new Error(`Missing environment variable ${name} (see .env.example)`);
   return value;
 }
 
 // Expo inlines EXPO_PUBLIC_* only when accessed literally, so callers pass them explicitly.
 export function readConfig(env: Env): AppConfig {
   return {
-    supabaseUrl: required(env, 'EXPO_PUBLIC_SUPABASE_URL'),
-    supabaseKey: required(env, 'EXPO_PUBLIC_SUPABASE_KEY'),
+    supabaseUrl: required(env, "EXPO_PUBLIC_SUPABASE_URL"),
+    supabaseKey: required(env, "EXPO_PUBLIC_SUPABASE_KEY"),
   };
 }
 
