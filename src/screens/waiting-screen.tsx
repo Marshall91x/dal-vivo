@@ -1,6 +1,6 @@
-import { ScrollView, Text, View } from "react-native";
+import { ScrollView, Text, View } from 'react-native';
 
-import { copy } from "../copy";
+import { copy } from '../copy';
 
 export function WaitingScreen() {
   return (
@@ -15,15 +15,10 @@ export function WaitingScreen() {
           {copy.appName}
         </Text>
       </View>
-      <Text
-        accessibilityRole="header"
-        className="text-center text-4xl font-extrabold text-text"
-      >
+      <Text accessibilityRole="header" className="text-center text-4xl font-extrabold text-text">
         {copy.waiting.title}
       </Text>
-      <Text className="text-center text-lg text-muted">
-        {copy.waiting.privacy}
-      </Text>
+      <Text className="text-center text-lg text-muted">{copy.waiting.privacy}</Text>
     </ScrollView>
   );
 }

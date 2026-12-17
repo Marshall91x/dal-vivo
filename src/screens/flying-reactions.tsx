@@ -1,8 +1,8 @@
-import { memo, useCallback, useEffect, useRef, useState } from "react";
-import { Animated, Easing, useWindowDimensions, View } from "react-native";
+import { memo, useCallback, useEffect, useRef, useState } from 'react';
+import { Animated, Easing, useWindowDimensions, View } from 'react-native';
 
-import { flushMs, type ReactionCounts } from "../reactions";
-import type { TalkBackend } from "../talk-backend";
+import { flushMs, type ReactionCounts } from '../reactions';
+import type { TalkBackend } from '../talk-backend';
 
 export const maxFlying = 40;
 type Flying = { id: number; emoji: string; left: number; duration: number };
@@ -61,7 +61,7 @@ export const FlyingReactions = memo(function FlyingReactions({
   return (
     <View
       pointerEvents="none"
-      style={{ position: "absolute", top: 0, right: 0, bottom: 0, left: 0 }}
+      style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 }}
     >
       {flying.map((f) => (
         <FlyingEmoji key={f.id} item={f} onDone={land} />
@@ -70,13 +70,7 @@ export const FlyingReactions = memo(function FlyingReactions({
   );
 });
 
-function FlyingEmoji({
-  item,
-  onDone,
-}: {
-  item: Flying;
-  onDone: (id: number) => void;
-}) {
+function FlyingEmoji({ item, onDone }: { item: Flying; onDone: (id: number) => void }) {
   const { width, height } = useWindowDimensions();
   const [progress] = useState(() => new Animated.Value(0));
   // Started once per emoji: re-renders never restart it; removed only when it really finishes.
@@ -94,7 +88,7 @@ function FlyingEmoji({
     <Animated.Text
       testID="flying-reaction"
       style={{
-        position: "absolute",
+        position: 'absolute',
         bottom: 0,
         left: item.left * Math.max(0, width - 48),
         fontSize: 40,

@@ -1,20 +1,14 @@
-import { useEffect, useRef, useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { useEffect, useRef, useState } from 'react';
+import { Pressable, Text, View } from 'react-native';
 
-import { copy } from "../copy";
-import {
-  createReactionBatcher,
-  reactionEmojis,
-  type ReactionEmoji,
-} from "../reactions";
-import type { TalkBackend } from "../talk-backend";
+import { copy } from '../copy';
+import { createReactionBatcher, reactionEmojis, type ReactionEmoji } from '../reactions';
+import type { TalkBackend } from '../talk-backend';
 
 // The phone's 5 fixed emojis (DV-08): a tap is acknowledged at once, the message leaves batched.
 export function ReactionBar({ backend }: { backend: TalkBackend }) {
   const batcher = useRef<ReturnType<typeof createReactionBatcher> | null>(null);
-  const [pulse, setPulse] = useState<Partial<Record<ReactionEmoji, number>>>(
-    {},
-  );
+  const [pulse, setPulse] = useState<Partial<Record<ReactionEmoji, number>>>({});
   useEffect(() => {
     // A lost message only loses reactions: nothing to recover.
     const created = createReactionBatcher(
@@ -25,10 +19,7 @@ export function ReactionBar({ backend }: { backend: TalkBackend }) {
   }, [backend]);
 
   return (
-    <View
-      accessibilityLabel={copy.reactions.bar}
-      className="flex-row justify-center gap-2 p-3"
-    >
+    <View accessibilityLabel={copy.reactions.bar} className="flex-row justify-center gap-2 p-3">
       {reactionEmojis.map((emoji) => (
         <Pressable
           key={emoji}
@@ -54,5 +45,5 @@ function Pop({ emoji }: { emoji: string }) {
     const t = setTimeout(() => setBig(false), 150);
     return () => clearTimeout(t);
   }, []);
-  return <Text className={big ? "text-4xl" : "text-3xl"}>{emoji}</Text>;
+  return <Text className={big ? 'text-4xl' : 'text-3xl'}>{emoji}</Text>;
 }

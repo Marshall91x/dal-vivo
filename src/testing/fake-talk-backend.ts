@@ -1,7 +1,7 @@
-import type { BallotId, Tally } from "../ballots";
-import type { Phase } from "../phase";
-import type { ReactionCounts } from "../reactions";
-import type { TalkBackend, TalkHandlers } from "../talk-backend";
+import type { BallotId, Tally } from '../ballots';
+import type { Phase } from '../phase';
+import type { ReactionCounts } from '../reactions';
+import type { TalkBackend, TalkHandlers } from '../talk-backend';
 
 // Test double for the Supabase seam: reads return the queued rows, `live()` drives realtime.
 export function fakeTalkBackend(rows: unknown[] = []) {
@@ -16,21 +16,14 @@ export function fakeTalkBackend(rows: unknown[] = []) {
       return disconnect;
     }),
     checkPresenterCode: jest.fn((_code: string) => Promise.resolve(true)),
-    setPhase: jest.fn((_code: string, _from: Phase, _to: Phase) =>
-      Promise.resolve(),
-    ),
+    setPhase: jest.fn((_code: string, _from: Phase, _to: Phase) => Promise.resolve()),
     closePhase: jest.fn((_code: string, _from: Phase) => Promise.resolve()),
     resetTalk: jest.fn((_code: string) => Promise.resolve()),
-    castVote: jest.fn((_deviceId: string, _ballot: BallotId, _choice: string) =>
-      Promise.resolve(),
-    ),
+    castVote: jest.fn((_deviceId: string, _ballot: BallotId, _choice: string) => Promise.resolve()),
     fetchMyVote: jest.fn(
-      (_deviceId: string, _ballot: BallotId): Promise<string | null> =>
-        Promise.resolve(null),
+      (_deviceId: string, _ballot: BallotId): Promise<string | null> => Promise.resolve(null),
     ),
-    fetchTally: jest.fn((_code: string, _ballot: BallotId): Promise<Tally> =>
-      Promise.resolve({}),
-    ),
+    fetchTally: jest.fn((_code: string, _ballot: BallotId): Promise<Tally> => Promise.resolve({})),
     sendReactions: jest.fn((_counts: ReactionCounts) => Promise.resolve()),
     listenReactions: jest.fn((next: (counts: ReactionCounts) => void) => {
       onReactions = next;
@@ -38,7 +31,7 @@ export function fakeTalkBackend(rows: unknown[] = []) {
     }),
   } satisfies TalkBackend;
   const live = () => {
-    if (!handlers) throw new Error("not connected");
+    if (!handlers) throw new Error('not connected');
     return handlers;
   };
   const react = (counts: ReactionCounts) => onReactions?.(counts);

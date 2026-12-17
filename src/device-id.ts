@@ -1,6 +1,6 @@
-type IdStorage = Pick<Storage, "getItem" | "setItem">;
+type IdStorage = Pick<Storage, 'getItem' | 'setItem'>;
 
-const storageKey = "dal-vivo.device-id";
+const storageKey = 'dal-vivo.device-id';
 
 // Some browsers throw on the localStorage getter itself when storage is blocked.
 function browserStorage(): IdStorage | undefined {
@@ -12,11 +12,11 @@ function browserStorage(): IdStorage | undefined {
 }
 
 export const toHex = (bytes: Uint8Array) =>
-  Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
+  Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
 
 // randomUUID is missing outside secure contexts (http on a LAN IP) and on old Safari.
 function randomId(): string {
-  if (typeof crypto.randomUUID === "function") return crypto.randomUUID();
+  if (typeof crypto.randomUUID === 'function') return crypto.randomUUID();
   const bytes = crypto.getRandomValues(new Uint8Array(16));
   bytes[6] = (bytes[6] & 0x0f) | 0x40;
   bytes[8] = (bytes[8] & 0x3f) | 0x80;

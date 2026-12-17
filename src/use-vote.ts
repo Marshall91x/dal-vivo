@@ -1,20 +1,16 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from 'react';
 
-import type { BallotId } from "./ballots";
-import type { TalkBackend } from "./talk-backend";
+import type { BallotId } from './ballots';
+import type { TalkBackend } from './talk-backend';
 
-export type VoteStatus = "idle" | "sending" | "saved" | "failed";
+export type VoteStatus = 'idle' | 'sending' | 'saved' | 'failed';
 
 // The phone's side of a ballot (SPEC S3, S9): what the server holds and whether a vote is in flight.
 // Shared by every ballot, so the candidates vote (DV-05) only changes how options look.
-export function useVote(
-  backend: TalkBackend,
-  deviceId: string,
-  ballot: BallotId,
-) {
+export function useVote(backend: TalkBackend, deviceId: string, ballot: BallotId) {
   // The last choice the server accepted: a failed vote never shows as chosen.
   const [saved, setSaved] = useState<string | null>(null);
-  const [status, setStatus] = useState<VoteStatus>("idle");
+  const [status, setStatus] = useState<VoteStatus>('idle');
   // A ref, not the state: two taps can land before the re-render that disables the options.
   const sending = useRef(false);
   // Set by the first tap: from then on the phone knows better than a read still in flight.
@@ -27,7 +23,7 @@ export function useVote(
       (choice) => {
         if (!active || tapped.current || choice === null) return;
         setSaved(choice);
-        setStatus("saved");
+        setStatus('saved');
       },
       () => undefined,
     );
@@ -41,15 +37,15 @@ export function useVote(
     if (sending.current) return;
     sending.current = true;
     tapped.current = true;
-    setStatus("sending");
+    setStatus('sending');
     backend
       .castVote(deviceId, ballot, choice)
       .then(
         () => {
           setSaved(choice);
-          setStatus("saved");
+          setStatus('saved');
         },
-        () => setStatus("failed"),
+        () => setStatus('failed'),
       )
       .finally(() => (sending.current = false));
   };

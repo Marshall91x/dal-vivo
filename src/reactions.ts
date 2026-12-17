@@ -1,4 +1,4 @@
-export const reactionEmojis = ["👏", "🔥", "🤯", "😂", "❤️"] as const;
+export const reactionEmojis = ['👏', '🔥', '🤯', '😂', '❤️'] as const;
 export type ReactionEmoji = (typeof reactionEmojis)[number];
 export type ReactionCounts = Partial<Record<ReactionEmoji, number>>;
 
@@ -8,19 +8,11 @@ export const flushMs = 1000;
 
 // Trust boundary: only the 5 emojis, integer counts 1..10; anything else yields null.
 export function parseReactions(payload: unknown): ReactionCounts | null {
-  if (typeof payload !== "object" || payload === null || Array.isArray(payload))
-    return null;
+  if (typeof payload !== 'object' || payload === null || Array.isArray(payload)) return null;
   const counts: ReactionCounts = {};
-  for (const [emoji, count] of Object.entries(
-    payload as Record<string, unknown>,
-  )) {
+  for (const [emoji, count] of Object.entries(payload as Record<string, unknown>)) {
     if (!(reactionEmojis as readonly string[]).includes(emoji)) return null;
-    if (
-      typeof count !== "number" ||
-      !Number.isInteger(count) ||
-      count < 1 ||
-      count > maxPerEmoji
-    )
+    if (typeof count !== 'number' || !Number.isInteger(count) || count < 1 || count > maxPerEmoji)
       return null;
     counts[emoji as ReactionEmoji] = count;
   }

@@ -1,12 +1,12 @@
-import { act, fireEvent, render, screen } from "@testing-library/react-native";
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 
-import { copy } from "../copy";
-import { fakeTalkBackend } from "../testing/fake-talk-backend";
-import { revealSentence } from "../testing/reveal-sentence";
-import { TalkScreen } from "./talk-screen";
+import { copy } from '../copy';
+import { fakeTalkBackend } from '../testing/fake-talk-backend';
+import { revealSentence } from '../testing/reveal-sentence';
+import { TalkScreen } from './talk-screen';
 
-describe("TalkScreen", () => {
-  it("shows only a connecting indicator until the phase is known", async () => {
+describe('TalkScreen', () => {
+  it('shows only a connecting indicator until the phase is known', async () => {
     const { backend } = fakeTalkBackend();
     backend.fetchPhaseRow.mockReturnValue(new Promise(() => undefined));
 
@@ -16,149 +16,94 @@ describe("TalkScreen", () => {
     expect(screen.queryByText(copy.waiting.title)).toBeNull();
   });
 
-  it("shows the waiting screen when the talk is in the waiting phase", async () => {
-    const { backend } = fakeTalkBackend([
-      { phase: "waiting", revision: 0, closed: false },
-    ]);
+  it('shows the waiting screen when the talk is in the waiting phase', async () => {
+    const { backend } = fakeTalkBackend([{ phase: 'waiting', revision: 0, closed: false }]);
 
     await render(<TalkScreen backend={backend} deviceId="device-1" />);
     await act(async () => {});
 
-    expect(
-      screen.getByRole("header", { name: copy.waiting.title }),
-    ).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: copy.waiting.title })).toBeOnTheScreen();
   });
 
-  it("shows the reveal screen when the presenter opens it", async () => {
-    const { backend, live } = fakeTalkBackend([
-      { phase: "waiting", revision: 0, closed: false },
-    ]);
+  it('shows the reveal screen when the presenter opens it', async () => {
+    const { backend, live } = fakeTalkBackend([{ phase: 'waiting', revision: 0, closed: false }]);
     await render(<TalkScreen backend={backend} deviceId="device-1" />);
 
-    await act(async () =>
-      live().onPhaseRow({ phase: "reveal", revision: 1, closed: false }),
-    );
+    await act(async () => live().onPhaseRow({ phase: 'reveal', revision: 1, closed: false }));
 
-    expect(
-      screen.getByRole("header", { name: revealSentence }),
-    ).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: revealSentence })).toBeOnTheScreen();
   });
 
-  it.each(["waiting", "survey", "candidates", "reveal"])(
-    "never shows the talk logo on the phones, in the %s phase either",
+  it.each(['waiting', 'survey', 'candidates', 'reveal'])(
+    'never shows the talk logo on the phones, in the %s phase either',
     async (phase) => {
-      const { backend } = fakeTalkBackend([
-        { phase, revision: 0, closed: false },
-      ]);
+      const { backend } = fakeTalkBackend([{ phase, revision: 0, closed: false }]);
 
       await render(<TalkScreen backend={backend} deviceId="device-1" />);
       await act(async () => {});
 
-      expect(
-        screen.queryByRole("image", { name: copy.presenter.logo }),
-      ).toBeNull();
+      expect(screen.queryByRole('image', { name: copy.presenter.logo })).toBeNull();
     },
   );
 
-  it("goes back to the waiting screen after a reset", async () => {
-    const { backend, live } = fakeTalkBackend([
-      { phase: "reveal", revision: 3, closed: false },
-    ]);
+  it('goes back to the waiting screen after a reset', async () => {
+    const { backend, live } = fakeTalkBackend([{ phase: 'reveal', revision: 3, closed: false }]);
     await render(<TalkScreen backend={backend} deviceId="device-1" />);
     await act(async () => {});
 
-    await act(async () =>
-      live().onPhaseRow({ phase: "waiting", revision: 4, closed: false }),
-    );
+    await act(async () => live().onPhaseRow({ phase: 'waiting', revision: 4, closed: false }));
 
-    expect(
-      screen.getByRole("header", { name: copy.waiting.title }),
-    ).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: copy.waiting.title })).toBeOnTheScreen();
   });
 
-  it("shows the survey vote, and tells it when the presenter closes the phase", async () => {
-    const { backend, live } = fakeTalkBackend([
-      { phase: "survey", revision: 1, closed: false },
-    ]);
+  it('shows the survey vote, and tells it when the presenter closes the phase', async () => {
+    const { backend, live } = fakeTalkBackend([{ phase: 'survey', revision: 1, closed: false }]);
     await render(<TalkScreen backend={backend} deviceId="device-1" />);
     await act(async () => {});
-    expect(
-      screen.getByRole("header", { name: copy.survey.question }),
-    ).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: copy.survey.question })).toBeOnTheScreen();
 
-    await act(async () =>
-      fireEvent.press(screen.getByRole("radio", { name: "Mai" })),
-    );
-    await act(async () =>
-      live().onPhaseRow({ phase: "survey", revision: 2, closed: true }),
-    );
+    await act(async () => fireEvent.press(screen.getByRole('radio', { name: 'Mai' })));
+    await act(async () => live().onPhaseRow({ phase: 'survey', revision: 2, closed: true }));
 
-    expect(backend.castVote).toHaveBeenCalledWith(
-      "device-1",
-      "survey",
-      "never",
-    );
+    expect(backend.castVote).toHaveBeenCalledWith('device-1', 'survey', 'never');
     expect(screen.getByText(copy.vote.closed)).toBeOnTheScreen();
   });
 
-  it("moves from the survey to the candidates vote with no choice carried over", async () => {
-    const { backend, live } = fakeTalkBackend([
-      { phase: "survey", revision: 1, closed: false },
-    ]);
+  it('moves from the survey to the candidates vote with no choice carried over', async () => {
+    const { backend, live } = fakeTalkBackend([{ phase: 'survey', revision: 1, closed: false }]);
     await render(<TalkScreen backend={backend} deviceId="device-1" />);
     await act(async () => {});
-    await act(async () =>
-      fireEvent.press(screen.getByRole("radio", { name: "Mai" })),
-    );
+    await act(async () => fireEvent.press(screen.getByRole('radio', { name: 'Mai' })));
 
-    await act(async () =>
-      live().onPhaseRow({ phase: "candidates", revision: 2, closed: false }),
-    );
+    await act(async () => live().onPhaseRow({ phase: 'candidates', revision: 2, closed: false }));
 
-    expect(
-      screen.getByRole("header", { name: copy.candidates.question }),
-    ).toBeOnTheScreen();
-    expect(backend.fetchMyVote).toHaveBeenLastCalledWith(
-      "device-1",
-      "candidates",
-    );
-    expect(
-      screen.getByRole("radio", { name: "Candidato 1" }),
-    ).not.toBeChecked();
+    expect(screen.getByRole('header', { name: copy.candidates.question })).toBeOnTheScreen();
+    expect(backend.fetchMyVote).toHaveBeenLastCalledWith('device-1', 'candidates');
+    expect(screen.getByRole('radio', { name: 'Candidato 1' })).not.toBeChecked();
     expect(screen.queryByText(copy.vote.saved)).toBeNull();
-    await act(async () =>
-      fireEvent.press(screen.getByRole("radio", { name: "Candidato 1" })),
-    );
-    expect(backend.castVote).toHaveBeenLastCalledWith(
-      "device-1",
-      "candidates",
-      "candidate_1",
-    );
+    await act(async () => fireEvent.press(screen.getByRole('radio', { name: 'Candidato 1' })));
+    expect(backend.castVote).toHaveBeenLastCalledWith('device-1', 'candidates', 'candidate_1');
   });
 });
 
-describe("TalkScreen reactions", () => {
-  it("shows the reaction bar outside waiting and sends the taps batched", async () => {
+describe('TalkScreen reactions', () => {
+  it('shows the reaction bar outside waiting and sends the taps batched', async () => {
     jest.useFakeTimers();
-    const { backend } = fakeTalkBackend([
-      { phase: "reveal", revision: 3, closed: false },
-    ]);
+    const { backend } = fakeTalkBackend([{ phase: 'reveal', revision: 3, closed: false }]);
     await render(<TalkScreen backend={backend} deviceId="device-1" />);
     await act(async () => {
-      fireEvent.press(await screen.findByLabelText("Invia 🔥"));
-      fireEvent.press(screen.getByLabelText("Invia 🔥"));
+      fireEvent.press(await screen.findByLabelText('Invia 🔥'));
+      fireEvent.press(screen.getByLabelText('Invia 🔥'));
     });
     await act(() => jest.advanceTimersByTime(1000));
-    expect(backend.sendReactions).toHaveBeenCalledWith({ "🔥": 2 });
+    expect(backend.sendReactions).toHaveBeenCalledWith({ '🔥': 2 });
     jest.useRealTimers();
   });
 
-  it("hides the reaction bar while waiting", async () => {
-    const { backend } = fakeTalkBackend([
-      { phase: "waiting", revision: 0, closed: false },
-    ]);
+  it('hides the reaction bar while waiting', async () => {
+    const { backend } = fakeTalkBackend([{ phase: 'waiting', revision: 0, closed: false }]);
     await render(<TalkScreen backend={backend} deviceId="device-1" />);
     await screen.findByText(copy.waiting.title);
-    expect(screen.queryByLabelText("Invia 🔥")).toBeNull();
+    expect(screen.queryByLabelText('Invia 🔥')).toBeNull();
   });
 });
