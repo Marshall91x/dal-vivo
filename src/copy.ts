@@ -76,6 +76,10 @@ export const copy = {
     closed: 'Votazione chiusa',
   },
   // Presenter view on the big screen (SPEC S2, S4, S11).
+  reactions: {
+    bar: 'Reazioni',
+    send: (emoji: string) => `Invia ${emoji}`,
+  },
   presenter: {
     logo: 'Software Industriale',
     scanHint: 'Inquadra il QR per partecipare',
