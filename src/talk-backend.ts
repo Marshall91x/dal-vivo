@@ -4,6 +4,7 @@ import { loadConfig } from './config';
 import { toHex } from './device-id';
 import type { BallotId, Tally } from './ballots';
 import type { Phase } from './phase';
+import { parseReactions, type ReactionCounts } from './reactions';
 
 export type TalkHandlers = {
   onPhaseRow: (row: unknown) => void;
@@ -30,7 +31,13 @@ export type TalkBackend = {
   fetchMyVote: (deviceId: string, ballot: BallotId) => Promise<string | null>;
   // Votes per option, for the big screen only: the server refuses it without the code (SPEC S9).
   fetchTally: (code: string, ballot: BallotId) => Promise<Tally>;
+  // Live reactions (DV-08): phones send over HTTP without subscribing, only the big screen listens.
+  sendReactions: (counts: ReactionCounts) => Promise<void>;
+  listenReactions: (onReactions: (counts: ReactionCounts) => void) => () => void;
 };
+
+// A dedicated channel, so the phones on `talk` never receive the reactions.
+const reactionsChannel = 'reactions';
 
 export function createSupabaseTalkBackend(client: SupabaseClient): TalkBackend {
   const call = async (fn: string, args: Record<string, string>): Promise<unknown> => {
@@ -109,6 +116,18 @@ export function createSupabaseTalkBackend(client: SupabaseClient): TalkBackend {
       return typeof choice === 'string' ? choice : null;
     },
     fetchTally: async (code, ballot) => parseTally(await call('presenter_tally', { code, ballot })),
+    sendReactions: async (counts) => {
+      await client.channel(reactionsChannel).httpSend('reaction', counts);
+    },
+    listenReactions(onReactions) {
+      const channel = client
+        .channel(reactionsChannel)
+        .on('broadcast', { event: 'reaction' }, (message: { payload?: unknown }) =>
+          onReactions(parseReactions(message.payload)),
+        )
+        .subscribe();
+      return () => void client.removeChannel(channel);
+    },
   };
 }
 
